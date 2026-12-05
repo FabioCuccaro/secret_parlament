@@ -654,24 +654,29 @@
   background-size: 16px 14px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M2 12q4-10 12-10q-2 8-12 10z' fill='%23f1e6cc' opacity='.8'/%3E%3C/svg%3E");
 }
-/* numero grande in trasparenza dentro le caselle */
+/* numero piccolo in alto a sinistra */
 .space {
   position: relative;
   overflow: hidden;
-  isolation: isolate;
 }
-.space[data-n]::before {
-  content: attr(data-n);
+.space-no {
   position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-family: var(--font-display);
-  font-size: 110px;
-  line-height: 1;
-  color: rgb(255 255 255 / 0.12);
-  pointer-events: none;
+  top: 7px;
+  left: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(255 255 255 / 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.power-ico {
+  display: inline-flex;
 }
 /* Presidente: targa dorata con borchie */
 .plate-pres {
@@ -680,15 +685,6 @@
   border: 2px solid #7a560f;
   border-left-width: 2px;
   box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35), 0 3px 0 rgb(0 0 0 / 0.3);
-}
-.space:not(.space-empty)[data-n]::before {
-  left: auto;
-  top: auto;
-  right: 6px;
-  bottom: 2px;
-  transform: none;
-  font-size: 54px;
-  color: rgb(255 255 255 / 0.1);
 }
 .plancia-rule {
   padding-left: 14px;
@@ -708,8 +704,5 @@
   .art {
     aspect-ratio: auto;
     height: clamp(150px, 17vh, 230px);
-  }
-  .space[data-n]:not(.space-empty)::before {
-    font-size: 44px;
   }
 }

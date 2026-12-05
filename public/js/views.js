@@ -80,7 +80,7 @@ export function boardHtml(game, { big = false } = {}) {
       <div class="slots">${fasSlots.join('')}</div>
     </div>
     ${game.hitlerZone ? `<p class="zone-note">${icon.hitler(16)} <span>Zona Hitler: se Hitler viene eletto Cancelliere, vincono i Fascisti.</span></p>` : ''}
-    ${game.vetoUnlocked ? `<p class="zone-note">${icon.execution(16)} <span>Veto sbloccato: il Cancelliere può proporre di scartare entrambe le carte.</span></p>` : ''}
+    ${game.vetoUnlocked ? `<p class="zone-note">${icon.veto(16)} <span>Veto sbloccato: il Cancelliere può proporre di scartare entrambe le carte.</span></p>` : ''}
     <div class="board-meta">
       <div class="meta"><span class="label">Governi falliti</span><span class="dots" role="img" aria-label="${game.electionTracker} su 3">${tracker}</span></div>
       <div class="meta"><span class="label">Mazzo</span><b>${game.deckCount}</b></div>
@@ -247,7 +247,7 @@ function articleHtml(policy, n) {
 }
 
 function spaceHtml(kind, inner, extra = '', n = '') {
-  return `<div class="space space-${kind} ${extra}" ${n ? `data-n="${n}"` : ''}>${inner}</div>`;
+  return `<div class="space space-${kind} ${extra}">${n ? `<span class="space-no">${n}</span>` : ''}${inner}</div>`;
 }
 
 /** Le due plance (liberale e fascista) con leggi, poteri e tracciato dei governi falliti. */
@@ -276,7 +276,7 @@ export function tableBoardsHtml(game) {
     }
     const power = game.fascistTrack[i];
     const text = power ? `${POWER_TEXT[power]}${i === 4 ? '. Veto sbloccato' : ''}` : 'Nessun potere';
-    fasSpaces.push(spaceHtml(power ? 'power' : 'plain', `${power ? icon[power](28) : ''}<b>${power ? POWER_NAME[power] : ''}</b><span>${text}</span>`, '', i + 1));
+    fasSpaces.push(spaceHtml(power ? 'power' : 'plain', `${power ? `<span class="power-ico">${icon[power](64)}</span>` : ''}<b>${power ? POWER_NAME[power] : ''}</b><span>${text}</span>`, '', i + 1));
   }
   const title = (kind, word) => `<div class="plancia-title">${icon[kind](22)}<span class="plaque">${word}</span>${icon[kind](22)}</div><div class="frieze frieze-${kind}" aria-hidden="true"></div>`;
   return `<div class="plance">
