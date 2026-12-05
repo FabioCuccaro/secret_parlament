@@ -988,3 +988,40 @@
     padding-bottom: 6px;
   }
 }
+
+/* Veto: sigillo sulla quinta casella fascista */
+.veto-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 999px;
+  border: 1.5px dashed rgb(241 230 204 / 0.6);
+  color: rgb(241 230 204 / 0.8);
+  background: rgb(0 0 0 / 0.18);
+  font-family: var(--font-label);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.veto-badge em {
+  font-style: normal;
+}
+.veto-badge svg {
+  stroke: currentColor;
+  fill: none;
+}
+.veto-badge.is-on {
+  border-style: solid;
+  color: #2a2008;
+  background: linear-gradient(180deg, #f1d27a, #c79a2e);
+  border-color: #6b5214;
+  box-shadow: 0 0 10px rgb(241 210 122 / 0.6);
+}
+.art .veto-badge {
+  top: 8px;
+  right: 8px;
+}

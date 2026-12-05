@@ -268,7 +268,9 @@ export function tableBoardsHtml(game) {
   const fasSpaces = [];
   for (let i = 0; i < 6; i++) {
     if (i < fas) {
-      fasSpaces.push(articleHtml('fascist', i + 1));
+      const art = articleHtml('fascist', i + 1);
+      // la 5ª legge copre la casella: il sigillo del veto resta sopra la carta
+      fasSpaces.push(i === 4 ? art.replace(/<\/div>\s*$/, `<span class="veto-badge is-on">${icon.veto(18)}<em>Veto</em></span></div>`) : art);
       continue;
     }
     if (i === 5) {
@@ -276,8 +278,9 @@ export function tableBoardsHtml(game) {
       continue;
     }
     const power = game.fascistTrack[i];
-    const text = power ? `${POWER_TEXT[power]}${i === 4 ? '. Veto sbloccato' : ''}` : 'Nessun potere';
-    fasSpaces.push(spaceHtml(power ? 'power' : 'plain', `${power ? `<span class="power-ico">${icon[power](64)}</span>` : ''}<b>${power ? POWER_NAME[power] : ''}</b><span>${text}</span>`, '', i + 1));
+    const text = power ? POWER_TEXT[power] : 'Nessun potere';
+    const veto = i === 4 ? `<span class="veto-badge ${game.vetoUnlocked ? 'is-on' : ''}" title="Dalla 5ª legge fascista il Cancelliere può proporre il veto">${icon.veto(18)}<em>Veto${game.vetoUnlocked ? ' attivo' : ''}</em></span>` : '';
+    fasSpaces.push(spaceHtml(power ? 'power' : 'plain', `${veto}${power ? `<span class="power-ico">${icon[power](64)}</span>` : ''}<b>${power ? POWER_NAME[power] : ''}</b><span>${text}</span>`, i === 4 ? 'space-veto' : '', i + 1));
   }
   const title = (kind, word) => `<div class="plancia-title">${icon[kind](22)}<span class="plaque">${word}</span>${icon[kind](22)}</div><div class="frieze frieze-${kind}" aria-hidden="true"></div>`;
   return `<div class="plance">
