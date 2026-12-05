@@ -188,20 +188,24 @@ const handlers = {
   start: () => send({ type: 'startGame' }),
   lobby: () => send({ type: 'returnToLobby' }),
   leave: () => {
-    if (state?.room.status === 'playing' && !confirm('Uscire dalla partita? Il tuo posto resta: potrai rientrare con codice, password e lo stesso nome.')) return;
-    ui.menuOpen = false;
-    send({ type: 'leave' });
+    const go = () => {
+      ui.menuOpen = false;
+      send({ type: 'leave' });
+    };
+    if (state?.room.status !== 'playing') return go();
+    ask({ title: 'Uscire dalla partita?', text: 'Il tuo posto resta: potrai rientrare con codice, password e lo stesso nome.', ok: 'Esci' }, go);
   },
   ready: () => send({ type: 'setReady', ready: !state.room.players.find((p) => p.id === state.you.id)?.ready }),
   confirmRole: () => send({ type: 'confirmRole' }),
   begin: () => send({ type: 'beginGame' }),
   backToLobby: () => {
-    if (confirm('Annullare e tornare alla sala d’attesa? I ruoli verranno rimescolati.')) send({ type: 'returnToLobby' });
+    ask({ title: 'Tornare alla sala d’attesa?', text: 'I ruoli verranno rimescolati e distribuiti di nuovo.', ok: 'Annulla e rimescola' }, () => send({ type: 'returnToLobby' }));
   },
   emblem: (el) => send({ type: 'setEmblem', emblem: el.dataset.e }),
   kick: (el) => {
     const name = makeNameOf(state.room)(el.dataset.id);
-    if (confirm(`Togliere ${name} dalla stanza?`)) send({ type: 'kick', playerId: el.dataset.id });
+    const id = el.dataset.id;
+    ask({ title: `Togliere ${name}?`, text: 'Lascerà la stanza. Potrà rientrare con codice e password.', ok: 'Togli dalla stanza', danger: true, who: id }, () => send({ type: 'kick', playerId: id }));
   },
   copyCode: async () => {
     const text = `Stanza ${state.room.code} – ${location.origin}${location.pathname}`;
@@ -230,15 +234,34 @@ const handlers = {
   },
   discard: () => ui.card !== null && act({ type: 'presidentDiscard', cardIndex: ui.card }),
   enact: () => ui.card !== null && act({ type: 'chancellorEnact', cardIndex: ui.card }),
-  veto: () => confirm('Proporre il veto? Se il Presidente accetta, entrambe le carte vengono scartate.') && act({ type: 'proposeVeto' }),
+  veto: () =>
+    ask({ title: 'Proporre il veto?', text: 'Se il Presidente accetta, entrambe le carte vengono scartate e il tracciato dei governi falliti avanza di uno.', ok: 'Proponi il veto', icon: 'veto' }, () => act({ type: 'proposeVeto' })),
   vetoYes: () => act({ type: 'vetoResponse', accept: true }),
   vetoNo: () => act({ type: 'vetoResponse', accept: false }),
   power: (el) => {
     const type = el.dataset.type;
     if (type === 'policyPeek') return act({ type });
     if (!ui.pick) return;
-    if (type === 'execute' && !confirm(`Giustiziare ${makeNameOf(state.room)(ui.pick)}? Non si torna indietro.`)) return;
-    act({ type, targetId: ui.pick });
+    const targetId = ui.pick;
+    if (type === 'execute') {
+      return ask(
+        { title: `Giustiziare ${makeNameOf(state.room)(targetId)}?`, text: 'Non si torna indietro: il giocatore esce dalla partita. Se era Hitler, vincono i Liberali.', ok: 'Giustizia', danger: true, icon: 'execution', who: targetId },
+        () => act({ type, targetId }),
+      );
+    }
+    act({ type, targetId });
+  },
+  askOk: () => {
+    const fn = askFn;
+    ui.ask = null;
+    askFn = null;
+    render(true);
+    fn?.();
+  },
+  askNo: () => {
+    ui.ask = null;
+    askFn = null;
+    render(true);
   },
   roleOpen: () => {
     ui.roleOpen = true;
@@ -347,6 +370,32 @@ function lastName() {
   }
 }
 
+// ------------------------------------------------------------------ conferme
+
+// Conferma dentro l'app (al posto della finestra del browser), nello stile del gioco.
+let askFn = null;
+function ask(opts, fn) {
+  ui.ask = opts;
+  askFn = fn;
+  render(true);
+}
+
+function askOverlay() {
+  const a = ui.ask;
+  const pic = a.who && state ? avatar(state.room, a.who, true) : a.icon ? `<span class="ask-ico">${icon[a.icon](44)}</span>` : '';
+  return `<div class="overlay overlay-ask" role="dialog" aria-modal="true" aria-label="${esc(a.title)}">
+    <div class="sheet sheet-ask ${a.danger ? 'is-danger' : ''}">
+      ${pic ? `<div class="ask-pic">${pic}</div>` : ''}
+      <h2 class="title">${esc(a.title)}</h2>
+      <p>${esc(a.text)}</p>
+      <div class="ask-actions">
+        <button type="button" class="btn btn-ghost" data-act="askNo">Annulla</button>
+        <button type="button" class="btn ${a.danger ? 'btn-danger' : 'btn-primary'}" data-act="askOk">${esc(a.ok)}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 // ------------------------------------------------------------------ render
 
 function render(force = false) {
@@ -358,7 +407,7 @@ function render(force = false) {
   }
   lastScreen = screen;
   const scrollY = window.scrollY;
-  $app.innerHTML = state ? roomScreen() : entryScreen();
+  $app.innerHTML = (state ? roomScreen() : entryScreen()) + (ui.ask ? askOverlay() : '');
   if (state) window.scrollTo(0, scrollY);
   if (ui.holding) document.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-revealed'));
 }
