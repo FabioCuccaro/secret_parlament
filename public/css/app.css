@@ -1448,3 +1448,51 @@ details.card > summary {
   width: 100%;
   margin-top: 4px;
 }
+
+/* Veto */
+.btn-veto {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 14px;
+  border: 2px dashed var(--fas);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fas);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.btn-veto:hover {
+  background: var(--fas-soft);
+}
+.vetobox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 10px 12px;
+  border: 1.5px solid var(--fas);
+  border-left-width: 6px;
+  background: var(--fas-soft);
+  color: var(--fas);
+}
+.slot-has-veto {
+  position: relative;
+}
+.slot-veto {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  opacity: 0.7;
+}
+.slot-veto.is-on {
+  opacity: 1;
+  color: #8a6a10;
+}

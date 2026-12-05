@@ -65,7 +65,8 @@ export function boardHtml(game, { big = false } = {}) {
         : power
           ? `${icon[power](big ? 22 : 18)}<span>${POWER_SHORT[power]}</span>`
           : '';
-    fasSlots.push(`<div class="slot slot-fascist ${i >= 3 ? 'slot-zone' : ''}" title="${power ? POWER_NAME[power] : ''}">${content}</div>`);
+    const vetoMark = i === 4 ? `<span class="slot-veto ${game.vetoUnlocked ? 'is-on' : ''}" title="Veto">${icon.veto(12)}</span>` : '';
+    fasSlots.push(`<div class="slot slot-fascist ${i >= 3 ? 'slot-zone' : ''} ${i === 4 ? 'slot-has-veto' : ''}" title="${power ? POWER_NAME[power] : ''}${i === 4 ? ' · veto dalla 5ª legge' : ''}">${vetoMark}${content}</div>`);
   }
   const tracker = [0, 1, 2]
     .map((i) => `<span class="dot ${i < game.electionTracker ? 'is-on' : ''}" aria-hidden="true"></span>`)
