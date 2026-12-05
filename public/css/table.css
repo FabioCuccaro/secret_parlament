@@ -700,10 +700,16 @@
   .t-grid {
     grid-template-columns: minmax(0, 1fr) clamp(320px, 22vw, 460px);
   }
-  .space,
-  .art {
-    aspect-ratio: auto;
-    height: clamp(150px, 17vh, 230px);
+  /* Caselle e leggi restano nel formato carta 5:7; la larghezza dipende dall'altezza della finestra. */
+  .t-screen {
+    --card-w: clamp(110px, calc((100vh - 560px) * 5 / 14), 240px);
+  }
+  .spaces {
+    grid-template-columns: repeat(6, minmax(0, var(--card-w)));
+    justify-content: space-between;
+  }
+  .plancia-lib .spaces {
+    grid-template-columns: repeat(5, minmax(0, var(--card-w)));
   }
 }
 
@@ -711,7 +717,6 @@
 .art {
   transform: none;
   width: 100%;
-  height: 100%;
   box-sizing: border-box;
   padding: 12px 10px 10px;
 }
