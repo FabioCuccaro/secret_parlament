@@ -106,6 +106,12 @@ function header(extra = '') {
   </header>`;
 }
 
+function setupStatus(p, room) {
+  if (!p.connected && !room.debug) return 'offline';
+  if (room.status === 'setup') return p.ack ? '✓ ha visto il ruolo' : 'sta guardando il ruolo…';
+  return p.ready ? '✓ pronto' : 'sceglie il simbolo…';
+}
+
 function lobbyView() {
   const { room } = view;
   return `<main class="t-screen">
@@ -114,14 +120,14 @@ function lobbyView() {
       <div class="card">
         <div class="label">Codice della stanza</div>
         <div class="big-code t-code">${esc(room.code)}</div>
-        <p class="lead">Entrate dal telefono con questo codice e la password condivisa su Discord.</p>
+        <p class="lead">${room.status === 'setup' ? 'Ruoli distribuiti: ognuno guarda il proprio sul telefono e conferma. Poi l’host inizia la partita.' : 'Entrate dal telefono con questo codice e la password condivisa su Discord. Scegliete il simbolo e premete “Sono pronto”.'}</p>
       </div>
       <div class="card">
-        <div class="card-head"><span class="label">In sala d’attesa</span><span class="count">${room.players.length} / ${room.maxPlayers}</span></div>
+        <div class="card-head"><span class="label">${room.status === 'setup' ? 'Hanno visto il ruolo' : 'In sala d’attesa · pronti'}</span><span class="count">${room.status === 'setup' ? room.players.filter((p) => p.ack).length : room.players.filter((p) => p.ready).length} / ${room.players.length}</span></div>
         <div class="seats">${room.players
           .map(
             (p) => `<div class="seat ${p.connected ? '' : 'is-off'}">${avatar(room, p.id, true)}<b>${esc(p.name)}</b>
-            <span class="small">${p.isHost ? 'host' : ''}${p.connected ? '' : ' offline'}</span></div>`,
+            <span class="small">${p.isHost ? 'host · ' : ''}${setupStatus(p, room)}</span></div>`,
           )
           .join('')}</div>
         <p class="small">${room.players.length < room.minPlayers ? `Servono almeno ${room.minPlayers} giocatori.` : 'L’host può avviare la partita.'}</p>

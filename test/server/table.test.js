@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { MAX_TABLES_PER_ROOM } from '../../src/server/hub.js';
-import { fakeConn, makeHub, roomWith } from './helpers.js';
+import { fakeConn, makeHub, roomWith, startPlaying } from './helpers.js';
 
 describe('schermo tavolo', () => {
   it('si collega con codice e password e riceve solo la vista pubblica', () => {
     const hub = makeHub();
-    const { code, host } = roomWith(hub, 5);
+    const { code, host, conns } = roomWith(hub, 5);
     const t = fakeConn('7.7.7.7');
     hub.handle(t, { type: 'watchRoom', code, password: 'segreta' });
     assert.match(t.last('watching').token, /^[a-f0-9]{48}$/);
     assert.equal(t.last('table').game, null);
     assert.equal(t.last('table').room.players.length, 5);
 
-    hub.handle(host, { type: 'startGame' });
+    startPlaying(hub, host, conns);
     const view = t.last('table');
     assert.equal(view.game.you, null);
     assert.ok(view.game.players.every((p) => p.role === null && p.party === null));

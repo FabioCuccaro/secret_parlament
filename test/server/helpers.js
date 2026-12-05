@@ -44,3 +44,11 @@ export function roomWith(hub, n, password = 'segreta') {
   }
   return { code, conns, host, room: hub.rooms.get(code) };
 }
+
+/** Porta la stanza in partita: tutti pronti, ruoli distribuiti, tutti confermano, l'host inizia. */
+export function startPlaying(hub, host, conns = [host]) {
+  for (const c of conns) hub.handle(c, { type: 'setReady', ready: true });
+  hub.handle(host, { type: 'startGame' });
+  for (const c of conns) hub.handle(c, { type: 'confirmRole' });
+  hub.handle(host, { type: 'beginGame' });
+}

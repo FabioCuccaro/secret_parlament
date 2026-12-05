@@ -191,6 +191,12 @@ const handlers = {
     ui.menuOpen = false;
     send({ type: 'leave' });
   },
+  ready: () => send({ type: 'setReady', ready: !state.room.players.find((p) => p.id === state.you.id)?.ready }),
+  confirmRole: () => send({ type: 'confirmRole' }),
+  begin: () => send({ type: 'beginGame' }),
+  backToLobby: () => {
+    if (confirm('Annullare e tornare alla sala d’attesa? I ruoli verranno rimescolati.')) send({ type: 'returnToLobby' });
+  },
   emblem: (el) => send({ type: 'setEmblem', emblem: el.dataset.e }),
   kick: (el) => {
     const name = makeNameOf(state.room)(el.dataset.id);
@@ -434,7 +440,7 @@ function menuHtml() {
 function roomScreen() {
   const { room, game } = state;
   if (room.status === 'lobby' || !game) return lobbyScreen();
-  if (game.you && !roleSeen() && game.phase !== 'game_over') return roleRevealScreen(true);
+  if (room.status === 'setup') return setupScreen();
   return gameScreen();
 }
 
@@ -454,13 +460,15 @@ function debugTools() {
 function lobbyScreen() {
   const { room, you } = state;
   const n = room.players.length;
-  const canStart = n >= room.minPlayers && n <= room.maxPlayers;
+  const canStart = n >= room.minPlayers && n <= room.maxPlayers && room.players.every((p) => p.ready);
+  const me = room.players.find((p) => p.id === you.id);
+  const waiting = room.players.filter((p) => !p.ready).length;
   const rows = room.players
     .map(
       (p) => `<li class="pl ${p.connected ? '' : 'is-off'} ${p.id === you.id ? 'is-me' : ''}">
       ${avatar(room, p.id)}
       <span class="pl-main"><span class="pl-name">${esc(p.name)}${p.id === you.id ? ' <small>(tu)</small>' : ''}</span>
-      <span class="badges">${p.isHost ? `<span class="badge">${icon.star(12)} host</span>` : ''}${p.connected ? '' : '<span class="badge badge-muted">offline</span>'}</span></span>
+      <span class="badges">${p.isHost ? `<span class="badge">${icon.star(12)} host</span>` : ''}${p.ready ? `<span class="badge badge-strong">${icon.check(12)} pronto</span>` : '<span class="badge badge-muted">sceglie…</span>'}${p.connected ? '' : '<span class="badge badge-muted">offline</span>'}</span></span>
       ${you.isHost && p.id !== you.id ? `<button type="button" class="btn btn-ghost btn-sm" data-act="kick" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.name)}">${icon.close(14)}</button>` : ''}
     </li>`,
     )
@@ -490,11 +498,43 @@ function lobbyScreen() {
       ${debugTools()}
     </section>
     <div class="bottom">
+      <button type="button" class="btn ${me?.ready ? 'btn-ghost' : 'btn-primary'}" data-act="ready">${me?.ready ? 'Non sono pronto (modifica)' : 'Sono pronto'}</button>
       ${
         you.isHost
-          ? `<button type="button" class="btn btn-primary" data-act="start" ${canStart ? '' : 'disabled'}>Inizia la partita</button>
-             <p class="small center">${canStart ? `Si gioca in ${n}: ruoli e mazzo vengono mescolati.` : `Mancano ${Math.max(0, room.minPlayers - n)} giocatori.`}</p>`
-          : `<p class="small center">Aspetta che l’host avvii la partita.</p>`
+          ? `<button type="button" class="btn btn-primary" data-act="start" ${canStart ? '' : 'disabled'}>Distribuisci i ruoli</button>
+             <p class="small center">${n < room.minPlayers ? `Mancano ${room.minPlayers - n} giocatori.` : waiting ? `Aspetta ${waiting} ${waiting === 1 ? 'giocatore' : 'giocatori'}: devono scegliere il simbolo e premere “Sono pronto”.` : `Si gioca in ${n}: ruoli e mazzo vengono mescolati.`}</p>`
+          : `<p class="small center">${me?.ready ? 'Aspetta che tutti siano pronti e che l’host distribuisca i ruoli.' : 'Scegli il tuo simbolo e premi “Sono pronto”.'}</p>`
+      }
+    </div>
+  </main>`;
+}
+
+/** Passo 2: ruolo e partito segreti; ognuno conferma di averli visti, poi l'host inizia. */
+function setupScreen() {
+  const { room, you } = state;
+  const me = room.players.find((p) => p.id === you.id);
+  const done = room.players.filter((p) => p.ack).length;
+  const all = done === room.players.length;
+  const list = room.players
+    .map((p) => `<li class="pl">${avatar(room, p.id)}<span class="pl-main"><span class="pl-name">${esc(p.name)}</span></span>${p.ack ? `<span class="badge badge-strong">${icon.check(12)} ha visto</span>` : '<span class="badge badge-muted">non ancora</span>'}</li>`)
+    .join('');
+  return `<main class="screen">
+    ${topBar()}
+    <section class="stack">
+      <h1 class="title">Il tuo ruolo</h1>
+      ${roleCard()}
+      <div class="card">
+        <div class="card-head"><span class="label">Hanno visto il ruolo</span><span class="count">${done} / ${room.players.length}</span></div>
+        <ol class="players">${list}</ol>
+      </div>
+    </section>
+    <div class="bottom">
+      <button type="button" class="btn ${me?.ack ? 'btn-ghost' : 'btn-primary'}" data-act="confirmRole" ${me?.ack ? 'disabled' : ''}>${me?.ack ? 'Confermato' : 'Ho visto il mio ruolo'}</button>
+      ${
+        you.isHost
+          ? `<button type="button" class="btn btn-primary" data-act="begin" ${all ? '' : 'disabled'}>Inizia la partita</button>
+             <button type="button" class="btn btn-ghost btn-sm" data-act="backToLobby">Annulla e rimescola</button>`
+          : `<p class="small center">${all ? 'Aspetta che l’host inizi la partita.' : 'Aspetta che tutti abbiano visto il proprio ruolo.'}</p>`
       }
     </div>
   </main>`;
@@ -538,20 +578,6 @@ function roleCard() {
     </div>
   </div>
   <button type="button" class="btn btn-ghost btn-hold" data-hold>${icon.eye(18)} Tieni premuto per vedere</button>`;
-}
-
-function roleRevealScreen() {
-  return `<main class="screen">
-    ${topBar()}
-    <section class="stack">
-      <h1 class="title">Il tuo ruolo</h1>
-      ${roleCard()}
-    </section>
-    <div class="bottom">
-      <button type="button" class="btn btn-primary" data-act="roleClose">Ho capito, si gioca</button>
-      <p class="small center">Puoi rivederlo quando vuoi dal pulsante “Ruolo” in alto.</p>
-    </div>
-  </main>`;
 }
 
 function roleOverlay() {

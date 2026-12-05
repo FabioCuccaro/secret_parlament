@@ -120,3 +120,11 @@ Usa il test runner integrato di Node (`node:test`). Server: stanze, password, li
 ### Simboli dei giocatori
 
 Ogni giocatore ha un sigillo (12 simboli originali, `public/js/emblems.js`; colori in `themes.css` come `--seal-*`). Assegnato in automatico, si cambia in sala d'attesa con il messaggio `setEmblem {emblem}` (uno diverso per giocatore). Compare in `room.players[].emblem`.
+
+### Fasi prima della partita
+
+1. **Sala d'attesa** (`status: lobby`): ognuno sceglie il simbolo e preme "Sono pronto" (`setReady {ready}`).
+2. **Ruoli** (`status: setup`): quando tutti sono pronti l'host preme `startGame` (distribuisce ruoli e partiti). Ognuno vede il proprio e conferma con `confirmRole`. L'host può annullare con `returnToLobby`.
+3. **Si gioca** (`status: playing`): quando tutti hanno confermato l'host manda `beginGame`. Le azioni di gioco sono rifiutate (`no_game`) prima di questo momento.
+
+In `room.players[]` compaiono `ready` e `ack`. I giocatori di prova (debug) sono sempre pronti e confermati. Il tavolo mostra i checkpoint ma, in questa fase, non riceve la vista di gioco.

@@ -21,7 +21,7 @@ import { EMBLEMS, ProtocolError, cleanAction, cleanCode, cleanEmblem, cleanName,
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // niente I e O, si confondono
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-export const STATUS = Object.freeze({ LOBBY: 'lobby', PLAYING: 'playing', FINISHED: 'finished' });
+export const STATUS = Object.freeze({ LOBBY: 'lobby', SETUP: 'setup', PLAYING: 'playing', FINISHED: 'finished' });
 
 // Limite ai tentativi falliti (password o codice sbagliati) per indirizzo IP.
 export const FAIL_LIMIT = 10;
@@ -154,8 +154,14 @@ export class Hub {
         return this.#kick(room, player, msg);
       case 'setEmblem':
         return this.#setEmblem(room, player, msg);
+      case 'setReady':
+        return this.#setReady(room, player, msg);
       case 'startGame':
         return this.#startGame(room, player);
+      case 'confirmRole':
+        return this.#confirmRole(room, player);
+      case 'beginGame':
+        return this.#beginGame(room, player);
       case 'returnToLobby':
         return this.#returnToLobby(room, player);
       case 'action':
@@ -288,7 +294,7 @@ export class Hub {
     do id = randomString(ID_CHARS, 8);
     while (room.players.some((p) => p.id === id));
     const emblem = EMBLEMS.find((e) => !room.players.some((p) => p.emblem === e)) ?? EMBLEMS[0];
-    const player = { id, name, emblem, token: randomBytes(24).toString('hex'), conn: null };
+    const player = { id, name, emblem, ready: false, ack: false, bot: false, token: randomBytes(24).toString('hex'), conn: null };
     room.players.push(player);
     return player;
   }
@@ -363,24 +369,54 @@ export class Hub {
 
   // ------------------------------------------------------------------ partita
 
+  /** Passo 1 (sala d'attesa): ognuno ha scelto il simbolo e si dichiara pronto. */
+  #setReady(room, player, msg) {
+    if (room.status !== STATUS.LOBBY) fail('game_in_progress', 'la partita è già iniziata');
+    if (typeof msg.ready !== 'boolean') fail('invalid_action', 'ready deve essere vero o falso');
+    player.ready = msg.ready;
+    this.#broadcast(room);
+  }
+
+  /** Passo 2: l'host distribuisce ruoli e partiti; ognuno dovrà confermare di averli visti. */
   #startGame(room, player) {
     this.#requireHost(room, player);
-    if (room.status === STATUS.PLAYING) fail('game_in_progress', 'la partita è già iniziata');
+    if (room.status !== STATUS.LOBBY) fail('game_in_progress', 'la partita è già iniziata');
     const n = room.players.length;
     if (n < MIN_PLAYERS || n > MAX_PLAYERS) {
       fail('invalid_player_count', `servono da ${MIN_PLAYERS} a ${MAX_PLAYERS} giocatori (ora ${n})`);
     }
+    if (!room.players.every((p) => p.ready)) fail('not_ready', 'non tutti i giocatori sono pronti');
     room.game = createGame({ playerIds: room.players.map((p) => p.id), seed: this.seed() });
-    room.status = STATUS.PLAYING;
+    room.status = STATUS.SETUP;
     room.gameNumber += 1;
+    for (const p of room.players) p.ack = p.bot;
+    this.#broadcast(room);
+  }
+
+  #confirmRole(room, player) {
+    if (room.status !== STATUS.SETUP) fail('no_setup', 'non è il momento di confermare il ruolo');
+    player.ack = true;
+    this.#broadcast(room);
+  }
+
+  /** Passo 3: quando tutti hanno confermato, l'host fa partire il gioco. */
+  #beginGame(room, player) {
+    this.#requireHost(room, player);
+    if (room.status !== STATUS.SETUP) fail('no_setup', 'non è il momento di iniziare');
+    if (!room.players.every((p) => p.ack)) fail('not_confirmed', 'non tutti hanno confermato il ruolo');
+    room.status = STATUS.PLAYING;
     this.#broadcast(room);
   }
 
   #returnToLobby(room, player) {
     this.#requireHost(room, player);
-    if (room.status !== STATUS.FINISHED) fail('game_in_progress', 'la partita non è finita');
+    if (room.status !== STATUS.FINISHED && room.status !== STATUS.SETUP) fail('game_in_progress', 'la partita è in corso');
     room.status = STATUS.LOBBY;
     room.game = null;
+    for (const p of room.players) {
+      p.ready = p.bot;
+      p.ack = false;
+    }
     this.#broadcast(room);
   }
 
@@ -414,7 +450,9 @@ export class Hub {
     let n = 1;
     for (let i = 0; i < count && room.players.length < MAX_PLAYERS; i++) {
       while (room.players.some((p) => p.name === `Prova ${n}`)) n++;
-      this.#addPlayer(room, `Prova ${n}`);
+      const bot = this.#addPlayer(room, `Prova ${n}`);
+      bot.bot = true;
+      bot.ready = true;
     }
     this.#broadcast(room);
   }
@@ -458,6 +496,8 @@ export class Hub {
         id: p.id,
         name: p.name,
         emblem: p.emblem,
+        ready: p.ready,
+        ack: p.ack,
         connected: Boolean(p.conn),
         isHost: p.id === room.hostId,
       })),
@@ -466,7 +506,7 @@ export class Hub {
 
   /** Ciò che vede uno schermo tavolo: dati pubblici della stanza + getPublicView. */
   tableViewFor(room) {
-    return { type: 'table', room: this.#publicRoom(room), game: room.game ? getPublicView(room.game) : null };
+    return { type: 'table', room: this.#publicRoom(room), game: room.game && room.status !== STATUS.SETUP ? getPublicView(room.game) : null };
   }
 
   /** Ciò che un giocatore vede della stanza: dati pubblici + la sua vista di gioco. */
