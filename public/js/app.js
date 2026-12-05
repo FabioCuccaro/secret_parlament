@@ -475,7 +475,7 @@ function lobbyScreen() {
     </li>`,
     )
     .join('');
-  return `<main class="screen">
+  return `<main class="screen screen-wide screen-lobby">
     ${topBar()}
     <section class="stack">
       <h1 class="title">Sala d’attesa</h1>
@@ -490,7 +490,7 @@ function lobbyScreen() {
         <div class="card-head"><span class="label">Giocatori</span><span class="count">${n} / ${room.maxPlayers}</span></div>
         <ol class="players">${rows}</ol>
       </div>
-      <div class="card">
+      <div class="card card-emblems">
         <div class="card-head"><span class="label">Il tuo simbolo</span></div>
         <div class="emblems">${EMBLEMS.map((e) => {
           const owner = room.players.find((p) => p.emblem === e);
@@ -520,11 +520,11 @@ function setupScreen() {
   const list = room.players
     .map((p) => `<li class="pl">${avatar(room, p.id)}<span class="pl-main"><span class="pl-name">${esc(p.name)}</span></span>${p.ack ? `<span class="badge badge-strong">${icon.check(12)} ha visto</span>` : '<span class="badge badge-muted">non ancora</span>'}</li>`)
     .join('');
-  return `<main class="screen">
+  return `<main class="screen screen-wide screen-setup">
     ${topBar()}
     <section class="stack">
       <h1 class="title">Il tuo ruolo</h1>
-      ${roleCard()}
+      <div class="stack">${roleCard()}</div>
       <div class="card">
         <div class="card-head"><span class="label">Hanno visto il ruolo</span><span class="count">${done} / ${room.players.length}</span></div>
         <ol class="players">${list}</ol>
