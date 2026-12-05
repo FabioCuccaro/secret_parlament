@@ -860,3 +860,62 @@
 .art-seal {
   margin: auto 8px 4px;
 }
+
+/* Schermi larghi: meno spazio sprecato in verticale, così le carte possono essere più grandi. */
+@media (min-width: 1000px) {
+  .t-screen {
+    --card-w: clamp(120px, calc((100vh - 440px) * 5 / 14), 260px);
+    gap: 10px;
+    padding-top: 12px;
+    padding-bottom: 8px;
+  }
+  .plance {
+    gap: 12px;
+  }
+  .plancia-title {
+    margin-bottom: 4px;
+  }
+  .frieze {
+    margin-bottom: 6px;
+  }
+  .tracker {
+    margin-top: 8px;
+    padding: 5px 14px;
+  }
+  .t-foot {
+    font-size: 10px;
+    margin-top: 0;
+  }
+  .plancia-rule {
+    margin: 4px 0 0;
+  }
+}
+/* Il tracciato dei governi falliti va a destra delle leggi liberali: niente buchi tra le carte. */
+@media (min-width: 1000px) {
+  .plancia-lib {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+    column-gap: 16px;
+    align-items: stretch;
+  }
+  .plancia-lib > .plancia-title,
+  .plancia-lib > .frieze {
+    grid-column: 1 / -1;
+  }
+  .plancia-lib .tracker {
+    margin: 0 8px 0 0;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    row-gap: 14px;
+    padding: 12px;
+  }
+  .plancia-lib .tracker > .label {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .plancia-lib .tracker-note {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
