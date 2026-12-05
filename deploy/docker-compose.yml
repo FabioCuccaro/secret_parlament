@@ -1,0 +1,35 @@
+# Parliament sul NAS: gioco + tunnel Cloudflare.
+# Copia deploy/env.example in .env (stessa cartella) e compila i valori.
+services:
+  parliament:
+    image: ghcr.io/fabiocuccaro/secret_parlament:latest
+    container_name: parliament
+    restart: unless-stopped
+    ports:
+      - "8100:8100"        # accesso in rete locale: http://192.168.1.65:8100
+    environment:
+      CREATE_ROOM_PASSWORD: ${CREATE_ROOM_PASSWORD}
+      TRUST_PROXY: "1"
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      DEBUG_MODE: "0"
+
+  # Tunnel con dominio tuo (consigliato): serve TUNNEL_TOKEN.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: parliament-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [parliament]
+    profiles: ["dominio"]
+
+  # Provvisorio, senza account né dominio: indirizzo casuale *.trycloudflare.com
+  # (cambia a ogni riavvio; leggilo nei log del container).
+  cloudflared-rapido:
+    image: cloudflare/cloudflared:latest
+    container_name: parliament-tunnel-rapido
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://parliament:8100
+    depends_on: [parliament]
+    profiles: ["rapido"]
