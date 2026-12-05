@@ -919,3 +919,51 @@
     text-align: center;
   }
 }
+
+/* La colonna di destra non deve decidere l'altezza della pagina: prende l'altezza della plancia
+   e scorre dentro di sé. Così il layout non cambia dimensione a ogni evento del turno. */
+.t-side-in {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+@media (min-width: 1000px) {
+  .t-grid {
+    align-items: stretch;
+  }
+  .t-side {
+    position: relative;
+    min-height: 0;
+  }
+  .t-side-in {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    gap: 14px;
+    padding-right: 4px;
+  }
+  .t-side .t-log {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* Stabilità: niente cambia altezza durante la partita. */
+.space,
+.art {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (min-width: 1000px) {
+  .seats .seat {
+    height: 104px;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .seat-id .badges {
+    height: 20px;
+    overflow: hidden;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+}

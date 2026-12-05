@@ -91,11 +91,22 @@ function render() {
 }
 
 /** Sui monitor/TV larghi tutta la plancia deve stare in una schermata: se è più alta della finestra la rimpicciolisco. */
-function fitToScreen() {
+let fitKey = '';
+let fitScale = 1;
+function fitToScreen(force = false) {
   const el = $app.firstElementChild;
   if (!el) return;
+  // La scala si ricalcola solo quando cambia la finestra o la struttura (numero di giocatori,
+  // storico sì/no): durante il turno resta fissa, così le proporzioni non si muovono.
+  const key = [window.innerWidth, window.innerHeight, view?.game?.players.length ?? 0, view?.room?.status, showHistory()].join('|');
+  if (!force && key === fitKey) {
+    applyScale(el, fitScale);
+    return;
+  }
+  fitKey = key;
   el.style.zoom = '';
   el.style.minHeight = '';
+  fitScale = 1;
   if (window.innerWidth < 1000) return;
   el.style.minHeight = '0';
   let scale = 1;
@@ -106,12 +117,18 @@ function fitToScreen() {
     scale = Math.max(0.5, scale * (window.innerHeight / need) * 0.99);
     el.style.zoom = String(scale);
   }
+  fitScale = scale;
+  applyScale(el, scale);
+}
+function applyScale(el, scale) {
+  if (window.innerWidth < 1000) return;
+  el.style.zoom = scale < 0.995 ? String(scale) : '';
   el.style.minHeight = `${window.innerHeight / scale}px`;
 }
 let fitTimer = null;
 const refit = () => {
   clearTimeout(fitTimer);
-  fitTimer = setTimeout(fitToScreen, 80);
+  fitTimer = setTimeout(() => fitToScreen(true), 80);
 };
 window.addEventListener('resize', refit);
 document.addEventListener('fullscreenchange', refit);
@@ -254,14 +271,14 @@ function gameView() {
         </div>
         ${seats()}
       </div>
-      <aside class="t-side">
+      <aside class="t-side"><div class="t-side-in">
         ${nowPanel()}
         ${turnStrip(game, room)}
         <div class="card t-log"><div class="label">Cronologia</div>${logHtml(game, room, { limit: 30 })}</div>
         <p class="small">Vista pubblica: nessun ruolo e nessuna carta in mano.</p>
         ${themeSwitcher()}
         <button type="button" class="btn btn-ghost btn-sm" data-act="history" aria-pressed="${showHistory()}">Storico sotto i giocatori: ${showHistory() ? 'attivo' : 'disattivato'}</button>
-      </aside>
+      </div></aside>
     </section>
     <footer class="t-foot attrib">${ATTRIBUTION}</footer>
   </main>`;
