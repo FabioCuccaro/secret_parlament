@@ -1145,3 +1145,25 @@ details.card > summary {
   opacity: 0.3;
   cursor: not-allowed;
 }
+
+/* Schermi larghi (giocare da PC): azioni a sinistra, tabellone e giocatori a destra. */
+.col {
+  display: contents;
+}
+@media (min-width: 1000px) {
+  .screen-game {
+    max-width: 1120px;
+  }
+  .game-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+}
