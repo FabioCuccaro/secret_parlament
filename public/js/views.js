@@ -6,6 +6,7 @@ import { PLAYER_RULE, POWER_NAME, POWER_SHORT, POWER_TEXT, ROLE_NAME, PARTY_NAME
 import { ROUND_END, STEPS, stepIndex, whoActs } from './turn.js';
 import { icon, roleIcon } from './icons.js';
 import { seal } from './emblems.js';
+import { partyEmblem } from './art.js';
 
 export { esc };
 
@@ -31,7 +32,8 @@ export function policyTile(policy, size = 'md') {
 export function policyCard(policy, { index, selected, action } = {}) {
   const label = policy === 'liberal' ? 'Liberale' : 'Fascista';
   return `<button type="button" class="pcard pcard-${policy} ${selected ? 'is-selected' : ''}" data-act="${action}" data-i="${index}" aria-pressed="${selected ? 'true' : 'false'}">
-    <span class="pcard-shape">${roleIcon(policy, 44)}</span>
+    <span class="pcard-shape"><span class="pcard-emblem">${partyEmblem(policy)}</span></span>
+    <span class="pcard-lines" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="pcard-bottom"><span class="pcard-label">${label}</span>
     <span class="pcard-sub">${label === 'Liberale' ? 'Legge liberale' : 'Legge fascista'}</span></span>
     ${selected ? `<span class="pcard-mark">${icon.check(16)}</span>` : ''}
@@ -244,8 +246,8 @@ function articleHtml(policy, n) {
   </div>`;
 }
 
-function spaceHtml(kind, inner, extra = '') {
-  return `<div class="space space-${kind} ${extra}">${inner}</div>`;
+function spaceHtml(kind, inner, extra = '', n = '') {
+  return `<div class="space space-${kind} ${extra}" ${n ? `data-n="${n}"` : ''}>${inner}</div>`;
 }
 
 /** Le due plance (liberale e fascista) con leggi, poteri e tracciato dei governi falliti. */
@@ -255,8 +257,8 @@ export function tableBoardsHtml(game) {
   const libSpaces = [];
   for (let i = 0; i < 5; i++) {
     if (i < lib) libSpaces.push(articleHtml('liberal', i + 1));
-    else if (i === 4) libSpaces.push(spaceHtml('end', `${icon.flag(28)}<b>Vittoria</b><span>5ª legge liberale: vincono i Liberali</span>`));
-    else libSpaces.push(spaceHtml('empty', ''));
+    else if (i === 4) libSpaces.push(spaceHtml('end', `${icon.flag(28)}<b>Vittoria</b><span>5ª legge liberale: vincono i Liberali</span>`, '', 5));
+    else libSpaces.push(spaceHtml('empty', '', '', i + 1));
   }
   const holes = ['Inizio', '1°', '2°', '3°']
     .map((label, i) => `<div class="hole-wrap"><span class="hole ${i === game.electionTracker ? 'has-pawn' : ''}">${i === game.electionTracker ? '<span class="pawn"></span>' : ''}</span><span class="hole-label">${label}</span></div>`)
@@ -269,14 +271,14 @@ export function tableBoardsHtml(game) {
       continue;
     }
     if (i === 5) {
-      fasSpaces.push(spaceHtml('end', `${icon.hitler(28)}<b>Vittoria</b><span>6ª legge fascista: vincono i Fascisti</span>`));
+      fasSpaces.push(spaceHtml('end', `${icon.hitler(28)}<b>Vittoria</b><span>6ª legge fascista: vincono i Fascisti</span>`, '', 6));
       continue;
     }
     const power = game.fascistTrack[i];
     const text = power ? `${POWER_TEXT[power]}${i === 4 ? '. Veto sbloccato' : ''}` : 'Nessun potere';
-    fasSpaces.push(spaceHtml(power ? 'power' : 'plain', `${power ? icon[power](28) : ''}<b>${power ? POWER_NAME[power] : ''}</b><span>${text}</span>`));
+    fasSpaces.push(spaceHtml(power ? 'power' : 'plain', `${power ? icon[power](28) : ''}<b>${power ? POWER_NAME[power] : ''}</b><span>${text}</span>`, '', i + 1));
   }
-  const title = (kind, word) => `<div class="plancia-title">${icon[kind](22)}<span class="plaque">${word}</span>${icon[kind](22)}</div>`;
+  const title = (kind, word) => `<div class="plancia-title">${icon[kind](22)}<span class="plaque">${word}</span>${icon[kind](22)}</div><div class="frieze frieze-${kind}" aria-hidden="true"></div>`;
   return `<div class="plance">
     <section class="plancia plancia-lib" aria-label="Plancia liberale">
       ${title('liberal', 'Liberali')}

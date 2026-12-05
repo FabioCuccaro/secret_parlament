@@ -6,6 +6,7 @@ import { connect, savedSession, pickRandomMove } from '../client.js';
 import { ATTRIBUTION, avatar, boardHtml, esc, lastVotes, logHtml, makeNameOf, playersHtml, policyCard, publicStatus, turnStrip } from './views.js';
 import { GOAL, PARTY_NAME, POWER_HELP, POWER_NAME, ROLE_NAME, WIN_REASON, errorText, knowledgeText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
+import { bust, partySeal } from './art.js';
 import { EMBLEMS, emblemLabel, seal } from './emblems.js';
 import { applyTheme, themeSwitcher } from './theme.js';
 
@@ -572,8 +573,9 @@ function roleCard() {
     </div>
     <div class="dossier-body role-${role}">
       <div class="label">Il tuo ruolo segreto</div>
+      <div class="role-portrait role-portrait-${role}">${bust(role)}</div>
       <div class="role-name">${roleIcon(role, 40)} ${ROLE_NAME[role]}</div>
-      <div class="stamp stamp-${party}">${PARTY_NAME[party]}</div>
+      <div class="role-party">${partySeal(party)}<div class="stamp stamp-${party}">${PARTY_NAME[party]}</div></div>
       <p>${GOAL[role]}</p>
       ${knownList()}
     </div>
