@@ -484,6 +484,7 @@ function lobbyScreen() {
         <p class="small">Condividi codice e password su Discord. Servono da ${room.minPlayers} a ${room.maxPlayers} giocatori.</p>
         <button type="button" class="btn btn-ghost btn-sm" data-act="copyCode">${icon.copy(14)} Copia codice e link</button>
       </div>
+      ${debugTools()}
       <div class="card">
         <div class="card-head"><span class="label">Giocatori</span><span class="count">${n} / ${room.maxPlayers}</span></div>
         <ol class="players">${rows}</ol>
@@ -496,7 +497,6 @@ function lobbyScreen() {
           return `<button type="button" class="emblem ${mine ? 'is-on' : ''}" data-act="emblem" data-e="${e}" ${owner && !mine ? 'disabled' : ''} aria-pressed="${mine}" aria-label="${emblemLabel(e)}">${seal(e, { large: true })}<span>${emblemLabel(e)}</span></button>`;
         }).join('')}</div>
       </div>
-      ${debugTools()}
     </section>
     <div class="bottom">
       <button type="button" class="btn ${me?.ready ? 'btn-ghost' : 'btn-primary'}" data-act="ready">${me?.ready ? 'Non sono pronto (modifica)' : 'Sono pronto'}</button>
