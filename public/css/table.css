@@ -482,3 +482,52 @@
   gap: 4px;
   min-width: 120px;
 }
+
+/* Finestre non larghe: mazzo e scarti passano sotto le plance. */
+@media (max-width: 1320px) {
+  .t-boards {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 16px;
+  }
+  .t-boards .plance {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .t-boards .pile-wrap:first-child {
+    grid-row: 2;
+    grid-column: 1;
+    justify-self: end;
+    margin-right: 24px;
+  }
+  .t-boards .pile-wrap:last-child {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+    margin-left: 24px;
+  }
+}
+/* Finestre strette: meno testo dentro le caselle, tracciato che va a capo. */
+@media (max-width: 760px) {
+  .space span,
+  .zone {
+    display: none;
+  }
+  .space b {
+    font-size: 11px;
+  }
+  .spaces {
+    gap: 6px;
+    padding: 0;
+  }
+  .tracker {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tracker-note {
+    flex-basis: 100%;
+    padding-bottom: 0;
+  }
+  .plancia-title {
+    font-size: 22px;
+  }
+}
