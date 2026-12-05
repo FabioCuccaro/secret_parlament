@@ -1167,3 +1167,27 @@ details.card > summary {
     min-width: 0;
   }
 }
+
+/* Logo e titolo */
+.brand-icon {
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.brand {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  text-transform: var(--display-transform);
+  letter-spacing: var(--display-spacing);
+  font-size: 20px;
+  line-height: 1;
+}
+.hero-icon {
+  border-radius: 12px;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.2);
+}
+@media (max-width: 560px) {
+  .brand {
+    display: none;
+  }
+}
