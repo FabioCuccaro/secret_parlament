@@ -111,7 +111,7 @@ function header(extra = '') {
   const { room, game } = view;
   const alive = game ? game.players.filter((p) => p.alive).length : 0;
   return `<header class="t-head">
-    <div class="t-brand"><h1 class="display">Parliament</h1><span class="label">Plancia · tavolo</span></div>
+    <div class="t-brand"><img class="brand-icon" src="icon.svg" alt="" width="40" height="40"><h1 class="display">Parliament</h1><span class="label">Plancia · tavolo</span></div>
     <div class="t-info">
       <span class="label">Stanza</span><span class="code">${esc(room.code)}</span>
       ${game ? `<span class="chip">Turno ${game.round}</span><span class="small">${game.playerCount} giocatori, ${alive} in vita</span>` : ''}

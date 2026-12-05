@@ -385,6 +385,7 @@ function entryScreen() {
   return `<main class="screen screen-entry">
     ${connHtml()}
     <header class="hero">
+      <img class="hero-icon" src="icon.svg" alt="" width="56" height="56">
       <div class="eyebrow">Partita tra amici</div>
       <h1 class="display">Parliament</h1>
       <p class="lead">${join ? 'Inserisci il codice della stanza e la password che l’host ha condiviso su Discord.' : 'Crea una stanza, poi condividi codice e password su Discord.'}</p>
@@ -416,7 +417,7 @@ function entryScreen() {
 function topBar(extra = '') {
   const { room, game } = state;
   return `<header class="topbar">
-    <div class="topbar-left"><span class="label">Stanza</span><span class="code">${esc(room.code)}</span></div>
+    <div class="topbar-left"><img class="brand-icon" src="icon.svg" alt="" width="28" height="28"><span class="brand">Parliament</span><span class="label">Stanza</span><span class="code">${esc(room.code)}</span></div>
     <div class="topbar-right">
       ${extra}
       ${game ? `<span class="chip">Turno ${game.round}</span>` : ''}
@@ -613,25 +614,29 @@ function gameScreen() {
   const me = game.you;
   return `<main class="screen screen-game">
     ${topBar()}
-    <section class="stack">
-      ${me && !me.alive && game.phase !== 'game_over' ? `<div class="notice notice-dead">${icon.skull(18)} <p>Sei stato giustiziato: non puoi più votare né parlare del tuo ruolo. Puoi seguire la partita.</p></div>` : ''}
-      ${phasePanel()}
-      ${turnStrip(game, room, { youId: state.you.id, open: ui.helpOpen })}
-      ${boardHtml(game)}
-      ${
-        game.phase === 'game_over'
-          ? ''
-          : `<div class="card">
-        <div class="card-head"><span class="label">Giocatori · ordine di turno</span></div>
-        ${playersHtml(game, room, { youId: state.you.id })}
-      </div>`
-      }
-      ${privateNotes()}
-      ${debugTools()}
-      <details class="card">
-        <summary class="label">Cronologia</summary>
-        ${logHtml(game, room)}
-      </details>
+    <section class="stack game-cols">
+      <div class="col col-act">
+        ${me && !me.alive && game.phase !== 'game_over' ? `<div class="notice notice-dead">${icon.skull(18)} <p>Sei stato giustiziato: non puoi più votare né parlare del tuo ruolo. Puoi seguire la partita.</p></div>` : ''}
+        ${phasePanel()}
+        ${turnStrip(game, room, { youId: state.you.id, open: ui.helpOpen })}
+        ${privateNotes()}
+        ${debugTools()}
+      </div>
+      <div class="col col-info">
+        ${boardHtml(game)}
+        ${
+          game.phase === 'game_over'
+            ? ''
+            : `<div class="card">
+          <div class="card-head"><span class="label">Giocatori · ordine di turno</span></div>
+          ${playersHtml(game, room, { youId: state.you.id })}
+        </div>`
+        }
+        <details class="card">
+          <summary class="label">Cronologia</summary>
+          ${logHtml(game, room)}
+        </details>
+      </div>
     </section>
     ${ui.roleOpen ? roleOverlay() : ''}
     ${ui.result ? resultOverlay() : ''}
@@ -658,7 +663,7 @@ function targetList(targets, { act: a = 'pick', dangerous = false } = {}) {
   return `<div class="targets">${targets
     .map(
       (id) => `<button type="button" class="target ${ui.pick === id ? 'is-selected' : ''} ${dangerous ? 'target-danger' : ''}" data-act="${a}" data-id="${esc(id)}" aria-pressed="${ui.pick === id}">
-      ${avatar(room, id)}<span>${esc(nameOf(id))}</span>${ui.pick === id ? icon.check(18) : ''}</button>`,
+      ${avatar(state.room, id)}<span>${esc(nameOf(id))}</span>${ui.pick === id ? icon.check(18) : ''}</button>`,
     )
     .join('')}</div>`;
 }
