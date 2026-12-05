@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { FAIL_LIMIT, STATUS } from '../../src/server/hub.js';
-import { fakeConn, makeHub, roomWith } from './helpers.js';
+import { fakeConn, makeHub, roomWith, startPlaying } from './helpers.js';
 
 describe('stanze', () => {
   it('crea una stanza con codice di 4 lettere e host', () => {
@@ -90,8 +90,22 @@ describe('stanze', () => {
     hub.handle(conns[1], { type: 'startGame' });
     assert.equal(conns[1].last().code, 'not_host');
     hub.handle(host, { type: 'startGame' });
+    assert.equal(host.last().code, 'not_ready');
+    const everyone = [...conns, fifth];
+    for (const c of everyone) hub.handle(c, { type: 'setReady', ready: true });
+    hub.handle(host, { type: 'startGame' });
+    assert.equal(host.last('state').room.status, STATUS.SETUP);
+    for (const c of everyone) assert.ok(c.last('state').game, 'ognuno riceve la sua vista');
+    hub.handle(host, { type: 'beginGame' });
+    assert.equal(host.last().code, 'not_confirmed');
+    hub.handle(conns[1], { type: 'action', action: { type: 'vote', vote: true } });
+    assert.equal(conns[1].last().code, 'no_game', 'niente azioni prima dell\'inizio');
+    for (const c of everyone) hub.handle(c, { type: 'confirmRole' });
+    assert.ok(host.last('state').room.players.every((p) => p.ack));
+    hub.handle(conns[1], { type: 'beginGame' });
+    assert.equal(conns[1].last().code, 'not_host');
+    hub.handle(host, { type: 'beginGame' });
     assert.equal(host.last('state').room.status, STATUS.PLAYING);
-    for (const c of [...conns, fifth]) assert.ok(c.last('state').game, 'ognuno riceve la sua vista');
   });
 
   it("chi esce dalla stanza libera il posto e l'host passa a un altro", () => {
@@ -121,6 +135,23 @@ describe('stanze', () => {
     const again = fakeConn();
     hub.handle(again, { type: 'resume', code, token });
     assert.equal(again.last().code, 'invalid_session');
+  });
+
+  it('ogni giocatore ha un simbolo diverso e può cambiarlo se libero', () => {
+    const hub = makeHub();
+    const { host, conns } = roomWith(hub, 3);
+    const players = host.last('state').room.players;
+    assert.equal(new Set(players.map((p) => p.emblem)).size, 3);
+    const mine = players[0].emblem;
+    const taken = players[1].emblem;
+    hub.handle(host, { type: 'setEmblem', emblem: taken });
+    assert.equal(host.last().code, 'emblem_taken');
+    hub.handle(host, { type: 'setEmblem', emblem: 'non-esiste' });
+    assert.equal(host.last().code, 'invalid_emblem');
+    hub.handle(host, { type: 'setEmblem', emblem: 'penna' });
+    assert.equal(conns[1].last('state').room.players[0].emblem, 'penna');
+    hub.handle(conns[1], { type: 'setEmblem', emblem: mine });
+    assert.equal(host.last('state').room.players[1].emblem, mine);
   });
 
   it('messaggi sconosciuti o fuori stanza danno errore senza far cadere il server', () => {
@@ -164,7 +195,7 @@ describe('riconnessione', () => {
   it('riprende il posto col token dopo una disconnessione, anche a partita iniziata', () => {
     const hub = makeHub();
     const { code, conns, host } = roomWith(hub, 5);
-    hub.handle(host, { type: 'startGame' });
+    startPlaying(hub, host, conns);
     const c = conns[3];
     const { token, playerId } = c.last('joined');
     const roleBefore = c.last('state').game.you.role;
@@ -209,7 +240,7 @@ describe('riconnessione', () => {
   it('a partita iniziata ci si può riprendere un posto offline con nome e password', () => {
     const hub = makeHub();
     const { code, conns, host } = roomWith(hub, 5);
-    hub.handle(host, { type: 'startGame' });
+    startPlaying(hub, host, conns);
     const lost = conns[2];
     const oldToken = lost.last('joined').token;
     const id = lost.last('joined').playerId;
@@ -232,7 +263,7 @@ describe('riconnessione', () => {
   it('a partita in corso uscire non toglie il posto', () => {
     const hub = makeHub();
     const { code, conns, host } = roomWith(hub, 5);
-    hub.handle(host, { type: 'startGame' });
+    startPlaying(hub, host, conns);
     const { token } = conns[1].last('joined');
     hub.handle(conns[1], { type: 'leave' });
     assert.equal(host.last('state').room.players.length, 5);

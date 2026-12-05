@@ -2,7 +2,7 @@
 // vista pubblica (nessun ruolo, nessuna carta in mano) finché la partita non finisce.
 
 import { connect, savedSession } from '../client.js';
-import { ATTRIBUTION, boardHtml, esc, initial, lastVotes, logHtml, makeNameOf, publicStatus, voteChip } from './views.js';
+import { ATTRIBUTION, avatar, esc, lastVotes, logHtml, makeNameOf, miniBallot, pileHtml, publicStatus, tableBoardsHtml, turnStrip } from './views.js';
 import { ROLE_NAME, WIN_REASON, errorText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
 import { applyTheme, themeSwitcher } from './theme.js';
@@ -12,6 +12,7 @@ const $toast = document.getElementById('toast');
 let view = null;
 let conn = 'connecting';
 let formShown = false;
+let debugMode = false;
 
 applyTheme();
 
@@ -45,7 +46,7 @@ $app.addEventListener('submit', (ev) => {
   client.send({
     type: 'watchRoom',
     code: document.getElementById('t-code').value,
-    password: document.getElementById('t-pw').value,
+    password: debugMode ? 'prova' : document.getElementById('t-pw').value,
   });
 });
 $app.addEventListener('click', (ev) => {
@@ -83,7 +84,7 @@ function entry() {
     ${backup ? `<button type="button" class="btn btn-primary" data-act="resume">Riapri il tavolo della stanza ${esc(backup.code)}</button>` : ''}
     <form class="form" autocomplete="off">
       <div class="field"><label for="t-code">Codice stanza</label><input id="t-code" class="input-code" maxlength="4" autocapitalize="characters" spellcheck="false" required></div>
-      <div class="field"><label for="t-pw">Password della stanza</label><input id="t-pw" type="password" required></div>
+      ${debugMode ? '<p class="small">Modalità di prova: niente password da scrivere.</p>' : '<div class="field"><label for="t-pw">Password della stanza</label><input id="t-pw" type="password" required></div>'}
       <button type="submit" class="btn btn-primary">Apri il tavolo</button>
     </form>
     <footer class="foot">${themeSwitcher()}<p><a href="./">Torna all’app dei giocatori</a></p><p class="attrib">${ATTRIBUTION}</p></footer>
@@ -105,6 +106,12 @@ function header(extra = '') {
   </header>`;
 }
 
+function setupStatus(p, room) {
+  if (!p.connected && !room.debug) return 'offline';
+  if (room.status === 'setup') return p.ack ? '✓ ha visto il ruolo' : 'sta guardando il ruolo…';
+  return p.ready ? '✓ pronto' : 'sceglie il simbolo…';
+}
+
 function lobbyView() {
   const { room } = view;
   return `<main class="t-screen">
@@ -113,14 +120,14 @@ function lobbyView() {
       <div class="card">
         <div class="label">Codice della stanza</div>
         <div class="big-code t-code">${esc(room.code)}</div>
-        <p class="lead">Entrate dal telefono con questo codice e la password condivisa su Discord.</p>
+        <p class="lead">${room.status === 'setup' ? 'Ruoli distribuiti: ognuno guarda il proprio sul telefono e conferma. Poi l’host inizia la partita.' : 'Entrate dal telefono con questo codice e la password condivisa su Discord. Scegliete il simbolo e premete “Sono pronto”.'}</p>
       </div>
       <div class="card">
-        <div class="card-head"><span class="label">In sala d’attesa</span><span class="count">${room.players.length} / ${room.maxPlayers}</span></div>
+        <div class="card-head"><span class="label">${room.status === 'setup' ? 'Hanno visto il ruolo' : 'In sala d’attesa · pronti'}</span><span class="count">${room.status === 'setup' ? room.players.filter((p) => p.ack).length : room.players.filter((p) => p.ready).length} / ${room.players.length}</span></div>
         <div class="seats">${room.players
           .map(
-            (p) => `<div class="seat ${p.connected ? '' : 'is-off'}"><span class="av av-lg">${initial(p.name)}</span><b>${esc(p.name)}</b>
-            <span class="small">${p.isHost ? 'host' : ''}${p.connected ? '' : ' offline'}</span></div>`,
+            (p) => `<div class="seat ${p.connected ? '' : 'is-off'}">${avatar(room, p.id, true)}<b>${esc(p.name)}</b>
+            <span class="small">${p.isHost ? 'host · ' : ''}${setupStatus(p, room)}</span></div>`,
           )
           .join('')}</div>
         <p class="small">${room.players.length < room.minPlayers ? `Servono almeno ${room.minPlayers} giocatori.` : 'L’host può avviare la partita.'}</p>
@@ -137,20 +144,29 @@ function seats() {
   const ev = lastVotes(game);
   return `<div class="seats">${game.players
     .map((p) => {
+      const plate = p.isPresident
+        ? '<span class="plate plate-pres">Presidente</span>'
+        : p.isChancellor
+          ? '<span class="plate plate-canc">Cancelliere</span>'
+          : p.isNominee
+            ? '<span class="plate plate-nom">Candidato</span>'
+            : '<span class="plate plate-none"></span>';
       const tags = [];
-      if (p.isPresident) tags.push('<span class="badge badge-strong">Presidente</span>');
-      if (p.isChancellor) tags.push('<span class="badge badge-strong">Cancelliere</span>');
-      if (p.isNominee) tags.push('<span class="badge">Candidato</span>');
       if (!p.alive) tags.push(`<span class="badge badge-dead">${icon.skull(12)} giustiziato</span>`);
       else if (p.termLimited && game.phase === 'nomination') tags.push('<span class="badge badge-muted">non eleggibile</span>');
       if (p.investigated && !p.role) tags.push('<span class="badge badge-muted">indagato</span>');
       if (p.role) tags.push(`<span class="tag tag-${p.role === 'liberal' ? 'liberal' : 'fascist'}">${roleIcon(p.role, 13)} ${ROLE_NAME[p.role]}</span>`);
       if (connected.get(p.id) === false && p.alive && !room.debug) tags.push('<span class="badge badge-muted">offline</span>');
-      const voting = game.phase === 'election' && p.alive ? `<span class="voted ${p.hasVoted ? 'is-on' : ''}">${p.hasVoted ? 'ha votato' : '…'}</span>` : '';
-      const vote = ev && p.alive ? voteChip(ev.votes[p.id]) : '';
-      return `<div class="seat ${p.alive ? '' : 'is-dead'} ${p.isPresident || p.isChancellor ? 'is-gov' : ''}">
-        <span class="av av-lg">${initial(nameOf(p.id))}</span><b class="pl-name">${esc(nameOf(p.id))}</b>
-        <span class="badges">${tags.join('')}</span>${voting}${vote}</div>`;
+      let ballot = '';
+      if (p.alive) {
+        if (game.phase === 'election') ballot = miniBallot(p.hasVoted ? 'hidden' : 'open');
+        else if (ev) ballot = miniBallot('open-result', ev.votes[p.id]);
+      }
+      return `<div class="seat-wrap ${p.alive ? '' : 'is-dead'}">${plate}
+        <div class="seat ${p.isPresident || p.isChancellor ? 'is-gov' : ''}">
+          <div class="seat-id">${avatar(room, p.id, true)}<b class="pl-name">${esc(nameOf(p.id))}</b><span class="badges">${tags.join('')}</span></div>
+          ${ballot}
+        </div></div>`;
     })
     .join('')}</div>`;
 }
@@ -180,11 +196,16 @@ function gameView() {
     ${header()}
     <section class="t-grid">
       <div class="t-main">
-        ${boardHtml(game, { big: true })}
+        <div class="t-boards">
+          ${pileHtml('Mazzo', game.deckCount, 'Pesca 3')}
+          ${tableBoardsHtml(game)}
+          ${pileHtml('Scarti', game.discardCount, 'Scartate')}
+        </div>
         ${seats()}
       </div>
       <aside class="t-side">
         ${nowPanel()}
+        ${turnStrip(game, room)}
         <div class="card t-log"><div class="label">Cronologia</div>${logHtml(game, room, { limit: 30 })}</div>
         <p class="small">Vista pubblica: nessun ruolo e nessuna carta in mano.</p>
         ${themeSwitcher()}
@@ -193,3 +214,14 @@ function gameView() {
     <footer class="t-foot attrib">${ATTRIBUTION}</footer>
   </main>`;
 }
+
+fetch('config.json')
+  .then((r) => r.json())
+  .then((c) => {
+    debugMode = Boolean(c.debug);
+    if (!view) {
+      formShown = false;
+      render();
+    }
+  })
+  .catch(() => {});

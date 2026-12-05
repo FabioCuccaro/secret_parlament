@@ -103,10 +103,10 @@ Nella stanza di prova l'host può anche passare all'interfaccia vera (link in `/
 
 Niente build: HTML, CSS e moduli JavaScript serviti così come sono.
 
-- **`/`** – app per il telefono: ingresso (entra / crea stanza / riprendi il posto), sala d'attesa con codice da condividere, ruolo segreto "tieni premuto per vedere" (si rivede dal pulsante Ruolo), nomina, voto Ja/Nein (modificabile finché non votano tutti), Presidente che scarta, Cancelliere che promulga o propone il veto, risposta al veto, poteri presidenziali (indagine e anteprima mostrate solo a chi le usa), tabellone, giocatori con i voti dell'ultima votazione, informazioni riservate, cronologia, fine partita con tutti i ruoli. Azioni irreversibili con selezione + conferma.
-- **`/tavolo.html`** – schermo per PC, TV o condivisione su Discord: si collega con codice e password della stanza e riceve solo la vista pubblica (nessun ruolo, nessuna carta), con tabellone grande, giocatori, voti, "cosa succede ora" e cronologia. Massimo 4 schermi tavolo per stanza.
+- **`/`** – app per il telefono: ingresso (entra / crea stanza / riprendi il posto), sala d'attesa con codice da condividere, ruolo segreto "tieni premuto per vedere" (si rivede dal pulsante Ruolo), nomina, voto Ja/Nein (modificabile finché non votano tutti), Presidente che scarta, Cancelliere che promulga o propone il veto, risposta al veto, poteri presidenziali (indagine e anteprima mostrate solo a chi le usa), tabellone, giocatori con i voti dell'ultima votazione, informazioni riservate, cronologia, fine partita con tutti i ruoli. Azioni irreversibili con selezione + conferma. In ogni schermata c'è "Il turno in breve": i 4 passi (nomina, voto, leggi, potere), quello attuale e chi deve agire ora.
+- **`/tavolo.html`** – schermo per PC, TV o condivisione su Discord, con due plance (liberale e fascista) come sul gioco da tavolo, pile di mazzo e scarti, targhe Presidente/Cancelliere e schede di voto che si girano a votazione finita: si collega con codice e password della stanza e riceve solo la vista pubblica (nessun ruolo, nessuna carta), con tabellone grande, giocatori, voti, "cosa succede ora" e cronologia. Massimo 4 schermi tavolo per stanza.
 - Testi: tutto in italiano in `js/i18n.js`, compresi i codici di errore di server e motore (un test controlla che non ne manchi nessuno).
-- **Stili**: due temi, *Dossier* (carta e inchiostro) e *Notte* (scuro), scelti dal menu e ricordati sul dispositivo; `?tema=notte` nell'indirizzo li forza (comodo per il tavolo). Colori, font, angoli, sfondo e aspetto delle carte sono variabili in `css/themes.css`: per rifinire carte, sfondi e scritte si cambia solo quel file. Ogni colore di partito è sempre accompagnato da forma ed etichetta (cerchio con croce = Liberale, triangolo = Fascista, corona = Hitler). I font arrivano da Google Fonts, con ripiego sui font di sistema.
+- **Stili**: tre temi, *Manifesto* (predefinito: carta e inchiostro con blocchi colorati, diagonali e caratteri condensati, set di carte D4 dei mockup), *Dossier* (carta e inchiostro) e *Notte* (scuro), scelti dal menu e ricordati sul dispositivo; `?tema=notte` nell'indirizzo li forza (comodo per il tavolo). Colori, font, angoli, sfondo e aspetto delle carte sono variabili in `css/themes.css`: per rifinire carte, sfondi e scritte si cambia solo quel file. Ogni colore di partito è sempre accompagnato da forma ed etichetta (cerchio con croce = Liberale, triangolo = Fascista, corona = Hitler). I font arrivano da Google Fonts, con ripiego sui font di sistema.
 
 ## Test
 
@@ -115,3 +115,16 @@ npm test
 ```
 
 Usa il test runner integrato di Node (`node:test`). Server: stanze, password, limite tentativi, riconnessione, viste filtrate, validazione delle azioni, modalità di prova, partite complete giocate tramite server e una prova end-to-end con WebSocket veri. Motore: test mirati per ogni regola, più 500 partite casuali complete che verificano invarianti (17 carte, viste senza segreti, ogni partita termina, tutte le condizioni di vittoria raggiungibili).
+
+
+### Simboli dei giocatori
+
+Ogni giocatore ha un sigillo (12 simboli originali, `public/js/emblems.js`; colori in `themes.css` come `--seal-*`). Assegnato in automatico, si cambia in sala d'attesa con il messaggio `setEmblem {emblem}` (uno diverso per giocatore). Compare in `room.players[].emblem`.
+
+### Fasi prima della partita
+
+1. **Sala d'attesa** (`status: lobby`): ognuno sceglie il simbolo e preme "Sono pronto" (`setReady {ready}`).
+2. **Ruoli** (`status: setup`): quando tutti sono pronti l'host preme `startGame` (distribuisce ruoli e partiti). Ognuno vede il proprio e conferma con `confirmRole`. L'host può annullare con `returnToLobby`.
+3. **Si gioca** (`status: playing`): quando tutti hanno confermato l'host manda `beginGame`. Le azioni di gioco sono rifiutate (`no_game`) prima di questo momento.
+
+In `room.players[]` compaiono `ready` e `ack`. I giocatori di prova (debug) sono sempre pronti e confermati. Il tavolo mostra i checkpoint ma, in questa fase, non riceve la vista di gioco.

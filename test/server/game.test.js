@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { STATUS } from '../../src/server/hub.js';
 import { cleanAction } from '../../src/server/protocol.js';
-import { fakeConn, makeHub, roomWith } from './helpers.js';
+import { fakeConn, makeHub, roomWith, startPlaying } from './helpers.js';
 
 function idOf(c) {
   return c.last('joined').playerId;
@@ -29,7 +29,7 @@ describe('partita via server', () => {
   it('ogni giocatore riceve solo ciò che può vedere', () => {
     const hub = makeHub();
     const { conns, host } = roomWith(hub, 7);
-    hub.handle(host, { type: 'startGame' });
+    startPlaying(hub, host, conns);
     const full = hub.rooms.get(host.last('joined').code).game;
     for (const c of conns) {
       const st = c.last('state');
@@ -63,7 +63,7 @@ describe('partita via server', () => {
   it('rifiuta azioni di chi non è di turno, con il codice del motore', () => {
     const hub = makeHub();
     const { conns, host } = roomWith(hub, 5);
-    hub.handle(host, { type: 'startGame' });
+    startPlaying(hub, host, conns);
     const presId = host.last('state').game.presidentId;
     const notPres = conns.find((c) => idOf(c) !== presId);
     const target = conns.find((c) => c !== notPres && idOf(c) !== presId);
@@ -83,7 +83,7 @@ describe('partita via server', () => {
     it(`una partita completa con ${n} giocatori arriva alla fine usando solo le viste`, () => {
       const hub = makeHub();
       const { conns, host } = roomWith(hub, n);
-      hub.handle(host, { type: 'startGame' });
+      startPlaying(hub, host, conns);
       const rnd = lcg(n * 31);
       let steps = 0;
       while (host.last('state').room.status === STATUS.PLAYING) {
@@ -105,7 +105,7 @@ describe('partita via server', () => {
       hub.handle(host, { type: 'returnToLobby' });
       assert.equal(host.last('state').room.status, STATUS.LOBBY);
       assert.equal(host.last('state').game, null);
-      hub.handle(host, { type: 'startGame' });
+      startPlaying(hub, host, conns);
       assert.equal(host.last('state').room.gameNumber, 2);
     });
   }
@@ -132,7 +132,7 @@ describe('modalità di prova', () => {
       host.last('state').room.players.map((p) => p.name).slice(1, 3),
       ['Prova 1', 'Prova 2'],
     );
-    hub.handle(host, { type: 'startGame' });
+    startPlaying(hub, host, [host]);
     const rnd = lcg(3);
     let steps = 0;
     while (host.last('state').room.status === STATUS.PLAYING) {
@@ -153,7 +153,7 @@ describe('modalità di prova', () => {
     const other = fakeConn();
     hub.handle(other, { type: 'joinRoom', code: host.last('joined').code, password: 'abc', name: 'Amico' });
     hub.handle(host, { type: 'debugAddPlayers', count: 3 });
-    hub.handle(host, { type: 'startGame' });
+    startPlaying(hub, host, [host, other]);
     assert.equal(other.sent.some((m) => m.type === 'debugState'), false);
     hub.handle(other, { type: 'debugAs', playerId: idOf(host), action: { type: 'vote', vote: true } });
     assert.equal(other.last().code, 'not_host');

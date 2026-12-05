@@ -21,6 +21,22 @@ export const POWER_SHORT = {
   execution: 'Esecuz.',
 };
 
+// Frase sul tavolo, dentro la casella del potere.
+export const POWER_TEXT = {
+  investigate: 'Il Presidente indaga sul partito di un giocatore',
+  special_election: 'Il Presidente sceglie il prossimo candidato Presidente',
+  policy_peek: 'Il Presidente guarda le prime 3 carte del mazzo',
+  execution: 'Il Presidente giustizia un giocatore',
+};
+
+const FASCISTS = { 5: 1, 6: 1, 7: 2, 8: 2, 9: 3, 10: 3 };
+export const PLAYER_RULE = Object.fromEntries(
+  Object.entries(FASCISTS).map(([n, f]) => [
+    n,
+    `${n} giocatori · ${f} ${f === 1 ? 'Fascista' : 'Fascisti'} + Hitler · Hitler ${n <= 6 ? 'conosce' : 'non conosce'} i Fascisti`,
+  ]),
+);
+
 export const POWER_HELP = {
   investigate: 'Scegli un giocatore: vedrai solo il suo partito, non il ruolo.',
   special_election: 'Scegli chi sarà il prossimo Presidente candidato. Poi il turno riprende dalla tua sinistra.',
@@ -53,6 +69,11 @@ const ERRORS = {
   create_forbidden: 'Password per creare stanze errata.',
   too_many_rooms: 'Troppe stanze aperte, riprova più tardi.',
   game_in_progress: 'La partita è già iniziata.',
+  not_ready: 'Non tutti i giocatori sono ancora pronti.',
+  no_setup: 'Non è il momento di confermare i ruoli.',
+  not_confirmed: 'Non tutti hanno ancora confermato il ruolo.',
+  invalid_emblem: 'Simbolo non valido.',
+  emblem_taken: 'Quel simbolo è già stato scelto da un altro giocatore.',
   name_taken: 'Questo nome è già usato da un giocatore connesso.',
   room_full: 'La stanza è piena (massimo 10).',
   not_in_room: 'Non sei in una stanza.',

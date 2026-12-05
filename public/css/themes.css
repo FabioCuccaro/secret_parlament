@@ -5,8 +5,93 @@
   (cerchio con croce = Liberale, triangolo = Fascista, corona = Hitler).
 */
 
-/* ---------------------------------------------------------------- Dossier */
+
+/* -------------------------------------------------------------- Manifesto
+   Carta e inchiostro dell'Archivio + blocchi colore, diagonali e caratteri
+   condensati del Manifesto (set di carte "D4" dei mockup). Tema predefinito. */
 :root,
+[data-theme='manifesto'] {
+  color-scheme: light;
+  --bg: #e4daca;
+  --bg-image: radial-gradient(ellipse at 50% 30%, rgb(255 255 255 / 0.35), transparent 70%);
+  --surface: #fbf8f1;
+  --surface-2: #e8e1d2;
+  --line: #cfc5b1;
+  --ink: #1e1b16;
+  --muted: #5c5548;
+  --focus: #1e1b16;
+  --overlay: rgb(30 27 22 / 0.55);
+
+  --lib: #2b5a86;
+  --on-lib: #f1e6cc;
+  --lib-soft: #dde6ef;
+  --fas: #a5391f;
+  --on-fas: #f1e6cc;
+  --fas-soft: #f1ddd5;
+  --danger: #a5391f;
+
+  --btn-bg: #1e1b16;
+  --btn-ink: #f1e6cc;
+  --btn-ghost-line: #b9ad96;
+
+  --font-display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-label: 'IBM Plex Mono', ui-monospace, monospace;
+  --display-weight: 400;
+  --display-transform: uppercase;
+  --display-spacing: 0.01em;
+  --label-transform: uppercase;
+  --label-spacing: 0.12em;
+  --label-size: 11px;
+  --btn-font: var(--font-label);
+  --btn-transform: uppercase;
+  --btn-spacing: 0.1em;
+  --btn-size: 14px;
+
+  --radius: 4px;
+  --radius-sm: 3px;
+  --radius-av: 2px;
+
+  /* carte: carta in alto, blocco colorato in basso con bordo diagonale */
+  --paper: #f1e6cc;
+  --card-radius: 8px;
+  --card-border-w: 2px;
+  --card-lib-border: var(--lib);
+  --card-fas-border: var(--fas);
+  --card-lib-bg: linear-gradient(168deg, var(--paper) 0 54%, var(--lib) 54.6% 100%);
+  --card-fas-bg: linear-gradient(168deg, var(--paper) 0 54%, var(--fas) 54.6% 100%);
+  --card-lib-ink: var(--paper);
+  --card-fas-ink: var(--paper);
+  --card-lib-shape: var(--lib);
+  --card-fas-shape: var(--fas);
+  --card-pattern: none;
+  --card-font: var(--font-display);
+
+  --ballot-ja-bg: var(--paper);
+  --ballot-ja-ink: var(--ink);
+  --ballot-nein-bg: var(--ink);
+  --ballot-nein-ink: var(--paper);
+
+  --role-lib-bg: var(--lib);
+  --role-lib-ink: var(--paper);
+  --role-fas-bg: var(--fas);
+  --role-fas-ink: var(--paper);
+  --role-name-pad: 26px 14px 10px;
+  --role-clip: polygon(0 16%, 100% 0, 100% 100%, 0 100%);
+
+  --plate-pres-bar: var(--fas);
+  --plate-canc-bar: var(--lib);
+
+  --table-bg: #e4daca;
+  --board-lib-bg: #2b5a86;
+  --board-fas-bg: #a5391f;
+  --board-edge: rgb(0 0 0 / 0.28);
+  --pile-back: #2a2622;
+  --pile-stripe-1: #2b5a86;
+  --pile-stripe-2: #a5391f;
+}
+
+/* ---------------------------------------------------------------- Dossier */
 [data-theme='dossier'] {
   color-scheme: light;
   /* fondo e superfici */
@@ -54,13 +139,51 @@
 
   /* carte legge (in mano) */
   --card-radius: 6px;
-  --card-border: 2px solid var(--ink);
   --card-lib-bg: var(--lib);
   --card-lib-ink: var(--on-lib);
   --card-fas-bg: var(--fas);
   --card-fas-ink: var(--on-fas);
   --card-pattern: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.06) 0 6px, transparent 6px 12px);
   --card-font: var(--font-display);
+
+  /* scritte dei titoli */
+  --display-transform: none;
+  --display-spacing: -0.01em;
+
+  /* carte: sfondo, colore dell'etichetta, della forma e del bordo, per partito */
+  --paper: #fbf8f1;
+  --card-lib-shape: var(--card-lib-ink);
+  --card-fas-shape: var(--card-fas-ink);
+  --card-lib-border: var(--ink);
+  --card-fas-border: var(--ink);
+  --card-border-w: 2px;
+
+  /* schede di voto */
+  --ballot-ja-bg: var(--surface);
+  --ballot-ja-ink: var(--ink);
+  --ballot-nein-bg: var(--surface);
+  --ballot-nein-ink: var(--ink);
+
+  /* ruolo segreto (blocco colorato sotto il nome) */
+  --role-lib-bg: transparent;
+  --role-lib-ink: var(--lib);
+  --role-fas-bg: transparent;
+  --role-fas-ink: var(--fas);
+  --role-name-pad: 0;
+  --role-clip: none;
+
+  /* targhe Presidente / Cancelliere */
+  --plate-pres-bar: var(--ink);
+  --plate-canc-bar: var(--ink);
+
+  /* plance del tavolo e dorso delle carte */
+  --table-bg: var(--bg);
+  --board-lib-bg: var(--lib);
+  --board-fas-bg: var(--fas);
+  --board-edge: rgb(0 0 0 / 0.25);
+  --pile-back: var(--ink);
+  --pile-stripe-1: var(--lib);
+  --pile-stripe-2: var(--fas);
 }
 
 /* ------------------------------------------------------------------ Notte */
@@ -105,11 +228,66 @@
   --radius-av: 50%;
 
   --card-radius: 16px;
-  --card-border: 2px solid transparent;
   --card-lib-bg: var(--lib);
   --card-lib-ink: var(--on-lib);
   --card-fas-bg: var(--fas);
   --card-fas-ink: var(--on-fas);
   --card-pattern: radial-gradient(circle at 30% 20%, rgb(255 255 255 / 0.18), transparent 60%);
   --card-font: var(--font-display);
+
+  /* scritte dei titoli */
+  --display-transform: none;
+  --display-spacing: -0.01em;
+
+  /* carte: sfondo, colore dell'etichetta, della forma e del bordo, per partito */
+  --paper: #222631;
+  --card-lib-shape: var(--card-lib-ink);
+  --card-fas-shape: var(--card-fas-ink);
+  --card-lib-border: transparent;
+  --card-fas-border: transparent;
+  --card-border-w: 2px;
+
+  /* schede di voto */
+  --ballot-ja-bg: var(--surface);
+  --ballot-ja-ink: var(--ink);
+  --ballot-nein-bg: var(--surface);
+  --ballot-nein-ink: var(--ink);
+
+  /* ruolo segreto (blocco colorato sotto il nome) */
+  --role-lib-bg: transparent;
+  --role-lib-ink: var(--lib);
+  --role-fas-bg: transparent;
+  --role-fas-ink: var(--fas);
+  --role-name-pad: 0;
+  --role-clip: none;
+
+  /* targhe Presidente / Cancelliere */
+  --plate-pres-bar: var(--ink);
+  --plate-canc-bar: var(--ink);
+
+  /* plance del tavolo e dorso delle carte */
+  --table-bg: var(--bg);
+  --board-lib-bg: var(--lib);
+  --board-fas-bg: var(--fas);
+  --board-edge: rgb(0 0 0 / 0.5);
+  --pile-back: var(--ink);
+  --pile-stripe-1: var(--lib);
+  --pile-stripe-2: var(--fas);
+}
+
+/* Sigilli dei giocatori: tinte neutre, diverse dal blu e dal rosso dei partiti. */
+:root {
+  --seal-bg: var(--paper, #f1e6cc);
+  --seal-gufo: #b07a1e;
+  --seal-volpe: #5e6b2f;
+  --seal-torre: #1f6f6b;
+  --seal-stella: #6b3a5e;
+  --seal-chiave: #44525f;
+  --seal-bilancia: #7a4b2a;
+  --seal-luna: #8a6a00;
+  --seal-fiamma: #3f5a3a;
+  --seal-ancora: #7b4a62;
+  --seal-cilindro: #2f4b6e;
+  --seal-occhio: #6a5a1f;
+  --seal-penna: #4d3b55;
 }

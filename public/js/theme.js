@@ -3,6 +3,7 @@
 // Si può forzare con ?tema=notte nell'indirizzo (comodo per il tavolo su TV).
 
 export const THEMES = [
+  { id: 'manifesto', name: 'Manifesto' },
   { id: 'dossier', name: 'Dossier' },
   { id: 'notte', name: 'Notte' },
 ];

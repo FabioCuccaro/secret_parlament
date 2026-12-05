@@ -93,7 +93,12 @@ describe('server HTTP + WebSocket', () => {
       c.joined = await c.next('joined');
       others.push(c);
     }
+    for (const c of [host, ...others]) c.send({ type: 'setReady', ready: true });
+    await host.until('state', (m) => m.room.players.every((p) => p.ready));
     host.send({ type: 'startGame' });
+    for (const c of [host, ...others]) c.send({ type: 'confirmRole' });
+    await host.until('state', (m) => m.room.players.every((p) => p.ack));
+    host.send({ type: 'beginGame' });
     const st = await host.until('state', (m) => m.room.status === 'playing');
     assert.ok(st.game.you.role);
 

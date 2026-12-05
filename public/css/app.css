@@ -44,7 +44,8 @@ input {
   font-weight: var(--display-weight);
   font-size: 44px;
   line-height: 1.1;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--display-spacing);
+  text-transform: var(--display-transform);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -56,6 +57,8 @@ input {
   font-weight: var(--display-weight);
   font-size: 28px;
   line-height: 1.15;
+  letter-spacing: var(--display-spacing);
+  text-transform: var(--display-transform);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -494,6 +497,12 @@ details.card > summary {
   color: var(--bg);
   border-color: var(--ink);
 }
+.badge-pres {
+  border-left: 5px solid var(--plate-pres-bar);
+}
+.badge-canc {
+  border-left: 5px solid var(--plate-canc-bar);
+}
 .badge-muted {
   color: var(--muted);
 }
@@ -594,15 +603,25 @@ details.card > summary {
 }
 .tile {
   font-weight: 700;
-  background-image: var(--card-pattern);
+  justify-content: space-between;
+  padding: 6px 2px 4px;
+  border: 1.5px solid transparent;
 }
 .tile-liberal {
-  background-color: var(--lib);
-  color: var(--on-lib);
+  background: var(--card-pattern), var(--card-lib-bg);
+  color: var(--card-lib-ink);
+  border-color: var(--card-lib-border);
+}
+.tile-liberal .ico {
+  color: var(--card-lib-shape);
 }
 .tile-fascist {
-  background-color: var(--fas);
-  color: var(--on-fas);
+  background: var(--card-pattern), var(--card-fas-bg);
+  color: var(--card-fas-ink);
+  border-color: var(--card-fas-border);
+}
+.tile-fascist .ico {
+  color: var(--card-fas-shape);
 }
 .zone-note {
   margin: 0;
@@ -689,8 +708,21 @@ details.card > summary {
 .ballot-word {
   font-family: var(--font-display);
   font-size: 46px;
-  font-weight: 700;
+  font-weight: var(--display-weight);
+  text-transform: var(--display-transform);
   line-height: 1;
+}
+.ballot-ja {
+  background: var(--ballot-ja-bg);
+  color: var(--ballot-ja-ink);
+}
+.ballot-nein {
+  background: var(--ballot-nein-bg);
+  color: var(--ballot-nein-ink);
+}
+.ballot .small {
+  color: inherit;
+  opacity: 0.8;
 }
 .ballot.is-selected {
   border: 2px solid var(--ink);
@@ -708,30 +740,47 @@ details.card > summary {
   position: relative;
   aspect-ratio: 5 / 7;
   border-radius: var(--card-radius);
-  border: var(--card-border);
-  background-image: var(--card-pattern);
+  border: var(--card-border-w) solid var(--ink);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 6px;
-  padding: 8px 4px;
+  padding: 14px 4px 10px;
+  overflow: hidden;
   cursor: pointer;
   font-family: var(--card-font);
   transition: transform 0.12s ease;
   touch-action: manipulation;
 }
 .pcard-liberal {
-  background-color: var(--card-lib-bg);
+  background: var(--card-pattern), var(--card-lib-bg);
   color: var(--card-lib-ink);
+  border-color: var(--card-lib-border);
+}
+.pcard-liberal .pcard-shape {
+  color: var(--card-lib-shape);
 }
 .pcard-fascist {
-  background-color: var(--card-fas-bg);
+  background: var(--card-pattern), var(--card-fas-bg);
   color: var(--card-fas-ink);
+  border-color: var(--card-fas-border);
+}
+.pcard-fascist .pcard-shape {
+  color: var(--card-fas-shape);
+}
+.pcard-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
 }
 .pcard-label {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-spacing);
+  text-transform: var(--display-transform);
+  line-height: 1;
 }
 .pcard-sub {
   font-family: var(--font-body);
@@ -840,18 +889,26 @@ details.card > summary {
 .role-name {
   font-family: var(--font-display);
   font-size: 48px;
-  font-weight: 700;
+  font-weight: var(--display-weight);
+  text-transform: var(--display-transform);
+  letter-spacing: var(--display-spacing);
   line-height: 1;
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: var(--role-name-pad);
+  clip-path: var(--role-clip);
+  margin: 0 -20px;
+  padding-left: calc(20px + 0px);
 }
 .role-liberal .role-name {
-  color: var(--lib);
+  color: var(--role-lib-ink);
+  background: var(--role-lib-bg);
 }
 .role-fascist .role-name,
 .role-hitler .role-name {
-  color: var(--fas);
+  color: var(--role-fas-ink);
+  background: var(--role-fas-bg);
 }
 .stamp {
   align-self: flex-start;
@@ -950,4 +1007,138 @@ details.card > summary {
   .pcard {
     transition: none;
   }
+}
+
+/* ------------------------------------------------------------- il turno */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-label);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: var(--label-transform);
+  color: var(--muted);
+}
+.step-n {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+.step.is-done {
+  opacity: 0.6;
+}
+.step.is-now {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+.turn-who {
+  margin: 0;
+  font-size: 15px;
+}
+.turn-who.is-you {
+  font-weight: 700;
+}
+.turn .help {
+  margin: 10px 0 6px;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.turn .help b {
+  color: var(--ink);
+}
+.turn details > summary {
+  cursor: pointer;
+  min-height: 28px;
+}
+
+/* Sigillo del giocatore (colore da themes.css) */
+.seal {
+  --seal: var(--ink);
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--seal);
+  background: var(--seal-bg);
+  color: var(--seal);
+  box-shadow: inset 0 0 0 3px var(--seal-bg), inset 0 0 0 4.5px var(--seal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.seal svg {
+  width: 56%;
+  height: 56%;
+}
+.seal-lg {
+  width: 56px;
+  height: 56px;
+}
+.seal-gufo { --seal: var(--seal-gufo); }
+.seal-volpe { --seal: var(--seal-volpe); }
+.seal-torre { --seal: var(--seal-torre); }
+.seal-stella { --seal: var(--seal-stella); }
+.seal-chiave { --seal: var(--seal-chiave); }
+.seal-bilancia { --seal: var(--seal-bilancia); }
+.seal-luna { --seal: var(--seal-luna); }
+.seal-fiamma { --seal: var(--seal-fiamma); }
+.seal-ancora { --seal: var(--seal-ancora); }
+.seal-cilindro { --seal: var(--seal-cilindro); }
+.seal-occhio { --seal: var(--seal-occhio); }
+.seal-penna { --seal: var(--seal-penna); }
+.pl.is-gov .seal {
+  box-shadow: inset 0 0 0 3px var(--seal-bg), inset 0 0 0 4.5px var(--seal), 0 0 0 3px var(--ink);
+}
+.emblems {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.emblem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px 6px;
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  color: inherit;
+  cursor: pointer;
+}
+.emblem.is-on {
+  border-color: var(--ink);
+  background: var(--surface-2);
+  font-weight: 700;
+}
+.emblem:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
