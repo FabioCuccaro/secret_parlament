@@ -14,6 +14,7 @@ import {
   applyAction,
   createGame,
   getPlayerView,
+  getPublicView,
 } from '../engine/index.js';
 import { ProtocolError, cleanAction, cleanCode, cleanName, cleanPassword, cleanPlayerId, cleanToken } from './protocol.js';
 
@@ -25,6 +26,10 @@ export const STATUS = Object.freeze({ LOBBY: 'lobby', PLAYING: 'playing', FINISH
 // Limite ai tentativi falliti (password o codice sbagliati) per indirizzo IP.
 export const FAIL_LIMIT = 10;
 export const FAIL_WINDOW_MS = 10 * 60_000;
+
+// Schermi "tavolo" (PC, TV, condivisione su Discord) collegati a una stanza:
+// ricevono solo la vista pubblica, mai ruoli o carte.
+export const MAX_TABLES_PER_ROOM = 4;
 
 class HubError extends Error {
   constructor(code, message) {
@@ -95,6 +100,10 @@ export class Hub {
 
   /** Il client si è disconnesso: il posto resta, il giocatore risulta offline. */
   disconnect(conn) {
+    if (conn.table) {
+      this.rooms.get(conn.table)?.tables.delete(conn);
+      conn.table = null;
+    }
     const session = conn.session;
     if (!session) return;
     conn.session = null;
@@ -111,7 +120,7 @@ export class Hub {
     const now = this.now();
     for (const [code, room] of this.rooms) {
       const anyoneOnline = room.players.some((p) => p.conn);
-      if (!anyoneOnline && now - room.lastActivity > this.roomIdleMs) this.rooms.delete(code);
+      if (!anyoneOnline && now - room.lastActivity > this.roomIdleMs) this.#closeRoom(room);
     }
     for (const [ip, times] of this.failures) {
       const recent = times.filter((t) => now - t < FAIL_WINDOW_MS);
@@ -128,6 +137,11 @@ export class Hub {
         return this.#joinRoom(conn, msg);
       case 'resume':
         return this.#resume(conn, msg);
+      case 'watchRoom':
+        return this.#watchRoom(conn, msg);
+      case 'unwatch':
+        this.disconnect(conn);
+        return this.#send(conn, { type: 'left' });
       case 'ping':
         return this.#send(conn, { type: 'pong' });
     }
@@ -178,6 +192,8 @@ export class Hub {
       gameNumber: 0,
       debug: this.debug && msg.debug === true,
       lastActivity: this.now(),
+      tables: new Set(),
+      tableToken: randomBytes(24).toString('hex'),
     };
     this.rooms.set(code, room);
     const player = this.#addPlayer(room, name);
@@ -226,6 +242,35 @@ export class Hub {
     const player = room?.players.find((p) => sameText(p.token, token));
     if (!player) fail('invalid_session', 'sessione scaduta, rientra con codice e password');
     this.#attach(conn, room, player);
+  }
+
+  /**
+   * Collega uno schermo "tavolo": con codice e password della stanza, oppure con
+   * il token tavolo ricevuto la prima volta (per riconnettersi da solo).
+   */
+  #watchRoom(conn, msg) {
+    if (conn.session) fail('already_in_room', 'questa connessione è già in una stanza');
+    const code = cleanCode(msg.code);
+    const room = this.rooms.get(code);
+    if (typeof msg.token === 'string') {
+      const token = cleanToken(msg.token);
+      if (!room || !sameText(room.tableToken, token)) fail('invalid_session', 'sessione scaduta, rientra con codice e password');
+    } else {
+      this.#checkRateLimit(conn);
+      const password = typeof msg.password === 'string' ? msg.password : '';
+      if (!room || password.length > 200 || !checkPassword(password, room.password)) {
+        this.#recordFailure(conn);
+        fail('wrong_credentials', 'codice stanza o password errati');
+      }
+    }
+    if (conn.table && conn.table !== code) this.disconnect(conn);
+    if (!room.tables.has(conn) && room.tables.size >= MAX_TABLES_PER_ROOM) {
+      fail('too_many_tables', 'troppi schermi tavolo collegati a questa stanza');
+    }
+    room.tables.add(conn);
+    conn.table = code;
+    this.#send(conn, { type: 'watching', code, token: room.tableToken });
+    this.#send(conn, this.tableViewFor(room));
   }
 
   #addPlayer(room, name) {
@@ -297,7 +342,7 @@ export class Hub {
     room.players = room.players.filter((p) => p !== player);
     player.token = '';
     if (room.players.length === 0) {
-      this.rooms.delete(room.code);
+      this.#closeRoom(room);
       return;
     }
     if (room.hostId === player.id) {
@@ -378,27 +423,45 @@ export class Hub {
     };
   }
 
+  #closeRoom(room) {
+    this.rooms.delete(room.code);
+    for (const t of room.tables) {
+      t.table = null;
+      this.#send(t, { type: 'roomClosed' });
+    }
+    room.tables.clear();
+  }
+
   // ------------------------------------------------------------------- invio
+
+  #publicRoom(room) {
+    return {
+      code: room.code,
+      debug: room.debug,
+      status: room.status,
+      hostId: room.hostId,
+      gameNumber: room.gameNumber,
+      minPlayers: MIN_PLAYERS,
+      maxPlayers: MAX_PLAYERS,
+      players: room.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        connected: Boolean(p.conn),
+        isHost: p.id === room.hostId,
+      })),
+    };
+  }
+
+  /** Ciò che vede uno schermo tavolo: dati pubblici della stanza + getPublicView. */
+  tableViewFor(room) {
+    return { type: 'table', room: this.#publicRoom(room), game: room.game ? getPublicView(room.game) : null };
+  }
 
   /** Ciò che un giocatore vede della stanza: dati pubblici + la sua vista di gioco. */
   viewFor(room, player) {
     return {
       type: 'state',
-      room: {
-        code: room.code,
-        debug: room.debug,
-        status: room.status,
-        hostId: room.hostId,
-        gameNumber: room.gameNumber,
-        minPlayers: MIN_PLAYERS,
-        maxPlayers: MAX_PLAYERS,
-        players: room.players.map((p) => ({
-          id: p.id,
-          name: p.name,
-          connected: Boolean(p.conn),
-          isHost: p.id === room.hostId,
-        })),
-      },
+      room: this.#publicRoom(room),
       you: { id: player.id, name: player.name, isHost: player.id === room.hostId },
       game: room.game && room.game.players.some((p) => p.id === player.id) ? getPlayerView(room.game, player.id) : null,
     };
@@ -409,6 +472,10 @@ export class Hub {
     for (const p of room.players) if (p.conn) this.#send(p.conn, this.viewFor(room, p));
     const host = room.players.find((p) => p.id === room.hostId);
     if (room.debug && host?.conn) this.#send(host.conn, this.debugViewFor(room));
+    if (room.tables.size) {
+      const view = this.tableViewFor(room);
+      for (const t of room.tables) this.#send(t, view);
+    }
   }
 
   #send(conn, obj) {

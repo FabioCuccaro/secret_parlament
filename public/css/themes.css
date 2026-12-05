@@ -1,0 +1,115 @@
+/*
+  Temi. Per rifinire l'aspetto (sfondi, scritte, carte) basta cambiare queste
+  variabili: app.css le usa ovunque e non contiene colori o font propri.
+  Regola: un colore di partito va sempre insieme a una forma e a un'etichetta
+  (cerchio con croce = Liberale, triangolo = Fascista, corona = Hitler).
+*/
+
+/* ---------------------------------------------------------------- Dossier */
+:root,
+[data-theme='dossier'] {
+  color-scheme: light;
+  /* fondo e superfici */
+  --bg: #f2ede2;
+  --bg-image: none; /* es. url(../img/carta.png) per una texture */
+  --surface: #fbf8f1;
+  --surface-2: #e8e1d2;
+  --line: #cfc5b1;
+  --ink: #1e1b16;
+  --muted: #5c5548;
+  --focus: #1e1b16;
+  --overlay: rgb(30 27 22 / 0.55);
+
+  /* partiti */
+  --lib: #2b5a86;
+  --on-lib: #ffffff;
+  --lib-soft: #dde6ef;
+  --fas: #a5391f;
+  --on-fas: #ffffff;
+  --fas-soft: #f1ddd5;
+  --danger: #a5391f;
+
+  /* pulsanti */
+  --btn-bg: #1e1b16;
+  --btn-ink: #f2ede2;
+  --btn-ghost-line: #cfc5b1;
+
+  /* scritte */
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-label: 'IBM Plex Mono', ui-monospace, monospace;
+  --display-weight: 500;
+  --label-transform: uppercase;
+  --label-spacing: 0.12em;
+  --label-size: 11px;
+  --btn-font: var(--font-label);
+  --btn-transform: uppercase;
+  --btn-spacing: 0.1em;
+  --btn-size: 14px;
+
+  /* forme */
+  --radius: 4px;
+  --radius-sm: 3px;
+  --radius-av: 2px;
+
+  /* carte legge (in mano) */
+  --card-radius: 6px;
+  --card-border: 2px solid var(--ink);
+  --card-lib-bg: var(--lib);
+  --card-lib-ink: var(--on-lib);
+  --card-fas-bg: var(--fas);
+  --card-fas-ink: var(--on-fas);
+  --card-pattern: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.06) 0 6px, transparent 6px 12px);
+  --card-font: var(--font-display);
+}
+
+/* ------------------------------------------------------------------ Notte */
+[data-theme='notte'] {
+  color-scheme: dark;
+  --bg: #0e1014;
+  --bg-image: none;
+  --surface: #181b22;
+  --surface-2: #222631;
+  --line: #2e3340;
+  --ink: #eef1f6;
+  --muted: #a0a8b6;
+  --focus: #eef1f6;
+  --overlay: rgb(5 6 8 / 0.7);
+
+  --lib: #5b9bff;
+  --on-lib: #0b1220;
+  --lib-soft: #16243d;
+  --fas: #ff8a4c;
+  --on-fas: #1e0f06;
+  --fas-soft: #3a2418;
+  --danger: #ff8a4c;
+
+  --btn-bg: #eef1f6;
+  --btn-ink: #0e1014;
+  --btn-ghost-line: #2e3340;
+
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-label: 'Inter', system-ui, sans-serif;
+  --display-weight: 700;
+  --label-transform: none;
+  --label-spacing: 0.01em;
+  --label-size: 12px;
+  --btn-font: var(--font-body);
+  --btn-transform: none;
+  --btn-spacing: 0;
+  --btn-size: 16px;
+
+  --radius: 16px;
+  --radius-sm: 14px;
+  --radius-av: 50%;
+
+  --card-radius: 16px;
+  --card-border: 2px solid transparent;
+  --card-lib-bg: var(--lib);
+  --card-lib-ink: var(--on-lib);
+  --card-fas-bg: var(--fas);
+  --card-fas-ink: var(--on-fas);
+  --card-pattern: radial-gradient(circle at 30% 20%, rgb(255 255 255 / 0.18), transparent 60%);
+  --card-font: var(--font-display);
+}

@@ -24,7 +24,9 @@
 
 <section id="room" hidden>
   <h2>Stanza <span id="roomCode"></span> <span class="muted" id="roomStatus"></span></h2>
-  <p class="muted">Altri possono entrare davvero dalla pagina normale con codice e password.</p>
+  <p class="muted">Altri possono entrare davvero dalla pagina normale con codice e password.
+    <a href="./">Passa all'interfaccia vera</a> in questa scheda per giocare il tuo posto dal "telefono" (gli altri restano qui o in automatico),
+    oppure apri il <a href="tavolo.html" target="_blank">tavolo</a>.</p>
   <div>
     <label style="display:inline">Giocatori totali <input id="total" type="number" min="5" max="10" value="7" style="width:4em"></label>
     <button id="fillBtn">Riempi con giocatori di prova</button>
@@ -43,7 +45,7 @@
 </section>
 
 <script type="module">
-import { connect, expandActions, escapeHtml } from './client.js';
+import { connect, expandActions, escapeHtml, pickRandomMove } from './client.js';
 const $ = (id) => document.getElementById(id);
 let state = null;
 let views = {};
@@ -89,17 +91,10 @@ function sendAs(playerId, action) {
 }
 
 function randomMove(respectExceptMe = true) {
-  const me = state?.you.id;
-  const candidates = [];
-  for (const [id, v] of Object.entries(views)) {
-    if (respectExceptMe && $('autoExceptMe').checked && id === me) continue;
-    const acts = expandActions(v.game, nameOf).filter((a) => !(a.action.type === 'vote' && v.game.availableActions[0]?.hasVoted));
-    for (const a of acts) candidates.push({ id, a });
-  }
-  if (!candidates.length) return false;
-  const pick = candidates[Math.floor(Math.random() * candidates.length)];
-  sendAs(pick.id, pick.a.action);
-  return true;
+  const skip = respectExceptMe && $('autoExceptMe').checked ? state?.you.id : null;
+  const pick = pickRandomMove(views, skip, nameOf);
+  if (pick) sendAs(pick.playerId, pick.action);
+  return Boolean(pick);
 }
 
 function scheduleAuto() {

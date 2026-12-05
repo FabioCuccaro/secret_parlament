@@ -1,40 +1,57 @@
-// Client WebSocket condiviso dalle pagine di prova. Gestisce la riconnessione:
+// Client WebSocket condiviso da app, tavolo e pagina di prova. Gestisce la riconnessione:
 // - sessionStorage (per scheda) per riprendere da solo dopo un ricaricamento o
 //   il blocco del telefono;
 // - localStorage come copia di riserva, offerta con un pulsante "Riprendi" se la
 //   scheda è nuova (così due schede dello stesso browser non si rubano il posto).
 
-const KEY = 'secretParlament.session';
+const PLAYER_KEY = 'secretParlament.session';
 
-export function savedSession(scope = 'tab') {
+export function savedSession(scope = 'tab', key = PLAYER_KEY) {
   try {
     const store = scope === 'tab' ? sessionStorage : localStorage;
-    return JSON.parse(store.getItem(KEY) || 'null');
+    return JSON.parse(store.getItem(key) || 'null');
   } catch {
     return null;
   }
 }
 
-function saveSession(s) {
+function saveSession(s, key) {
   try {
     if (s) {
-      sessionStorage.setItem(KEY, JSON.stringify(s));
-      localStorage.setItem(KEY, JSON.stringify(s));
+      sessionStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem(key, JSON.stringify(s));
     } else {
-      sessionStorage.removeItem(KEY);
-      localStorage.removeItem(KEY);
+      sessionStorage.removeItem(key);
+      localStorage.removeItem(key);
     }
   } catch {
     /* archiviazione non disponibile */
   }
 }
 
+// Come si salva e si riprende la sessione: posto da giocatore oppure schermo tavolo.
+const MODES = {
+  player: {
+    key: PLAYER_KEY,
+    from: (msg) => (msg.type === 'joined' ? { code: msg.code, token: msg.token, playerId: msg.playerId } : undefined),
+    resumeMsg: (s) => ({ type: 'resume', code: s.code, token: s.token }),
+    ends: ['left', 'kicked'],
+  },
+  table: {
+    key: 'secretParlament.table',
+    from: (msg) => (msg.type === 'watching' ? { code: msg.code, token: msg.token } : undefined),
+    resumeMsg: (s) => ({ type: 'watchRoom', code: s.code, token: s.token }),
+    ends: ['left', 'roomClosed'],
+  },
+};
+
 /**
- * @param {{ onMessage: (msg) => void, onStatus?: (s: 'connecting'|'open'|'closed') => void, persist?: boolean }} opts
+ * @param {{ onMessage: (msg) => void, onStatus?: (s: 'connecting'|'open'|'closed') => void, persist?: boolean, mode?: 'player'|'table' }} opts
  */
-export function connect({ onMessage, onStatus = () => {}, persist = true }) {
+export function connect({ onMessage, onStatus = () => {}, persist = true, mode = 'player' }) {
+  const M = MODES[mode];
   let ws = null;
-  let session = persist ? savedSession('tab') : null;
+  let session = persist ? savedSession('tab', M.key) : null;
   let retry = 0;
   let stopped = false;
   let timer = null;
@@ -48,21 +65,18 @@ export function connect({ onMessage, onStatus = () => {}, persist = true }) {
     ws.onopen = () => {
       retry = 0;
       onStatus('open');
-      if (session) ws.send(JSON.stringify({ type: 'resume', code: session.code, token: session.token }));
+      if (session) ws.send(JSON.stringify(M.resumeMsg(session)));
     };
     ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data);
-      if (msg.type === 'joined') {
-        session = { code: msg.code, token: msg.token, playerId: msg.playerId };
-        if (persist) saveSession(session);
+      const fresh = M.from(msg);
+      if (fresh) {
+        session = fresh;
+        if (persist) saveSession(session, M.key);
       }
-      if (msg.type === 'error' && msg.code === 'invalid_session') {
+      if ((msg.type === 'error' && msg.code === 'invalid_session') || M.ends.includes(msg.type)) {
         session = null;
-        if (persist) saveSession(null);
-      }
-      if (msg.type === 'left' || msg.type === 'kicked') {
-        session = null;
-        if (persist) saveSession(null);
+        if (persist) saveSession(null, M.key);
       }
       if (msg.type === 'replaced') stopped = true; // il posto è stato preso da un'altra scheda
       onMessage(msg);
@@ -90,7 +104,7 @@ export function connect({ onMessage, onStatus = () => {}, persist = true }) {
     resume(s) {
       session = s;
       stopped = false;
-      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'resume', code: s.code, token: s.token }));
+      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(M.resumeMsg(s)));
       else open();
     },
     get session() {
@@ -127,6 +141,20 @@ export function expandActions(view, nameOf) {
     } else out.push({ label: base, action: { type: a.type } });
   }
   return out;
+}
+
+/**
+ * Modalità di prova: sceglie una mossa valida a caso tra le viste di tutti i
+ * giocatori (escluso `skipId`). Restituisce { playerId, action } o null.
+ */
+export function pickRandomMove(views, skipId, nameOf = (id) => id) {
+  const candidates = [];
+  for (const [id, v] of Object.entries(views ?? {})) {
+    if (id === skipId || !v?.game) continue;
+    const voted = v.game.availableActions.find((a) => a.type === 'vote')?.hasVoted;
+    for (const a of expandActions(v.game, nameOf)) if (!(a.action.type === 'vote' && voted)) candidates.push({ playerId: id, action: a.action });
+  }
+  return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
 }
 
 export function escapeHtml(s) {

@@ -1,0 +1,118 @@
+/* Schermo tavolo (PC/TV, 1280–1920 px). Usa le stesse variabili dei temi. */
+.table-page .screen {
+  max-width: 560px;
+}
+.t-screen {
+  min-height: 100dvh;
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+.t-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.t-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+.t-brand .display {
+  font-size: 36px;
+}
+.t-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.t-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 24px;
+  align-items: start;
+}
+.t-main,
+.t-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.board-big {
+  padding: 24px;
+}
+.board-big .slots {
+  grid-template-columns: repeat(6, 76px);
+  gap: 10px;
+}
+.board-big .slot,
+.board-big .tile {
+  font-size: 11px;
+}
+.board-big .count {
+  font-size: 16px;
+}
+.seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 12px;
+}
+.seat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.seat.is-gov {
+  border: 2px solid var(--ink);
+}
+.seat.is-gov .av {
+  background: var(--ink);
+  color: var(--bg);
+}
+.seat.is-dead,
+.seat.is-off {
+  opacity: 0.6;
+}
+.seat.is-dead .pl-name {
+  text-decoration: line-through;
+}
+.seat .badges {
+  justify-content: center;
+}
+.t-log .log {
+  max-height: 46vh;
+  overflow: auto;
+}
+.t-lobby {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 24px;
+  align-items: start;
+}
+.t-code {
+  font-size: 96px;
+}
+.t-foot {
+  margin-top: auto;
+}
+@media (max-width: 960px) {
+  .t-grid,
+  .t-lobby {
+    grid-template-columns: 1fr;
+  }
+  .t-screen {
+    padding: 16px;
+  }
+}
