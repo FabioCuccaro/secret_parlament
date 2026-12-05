@@ -12,6 +12,7 @@ const $toast = document.getElementById('toast');
 let view = null;
 let conn = 'connecting';
 let formShown = false;
+let debugMode = false;
 
 applyTheme();
 
@@ -45,7 +46,7 @@ $app.addEventListener('submit', (ev) => {
   client.send({
     type: 'watchRoom',
     code: document.getElementById('t-code').value,
-    password: document.getElementById('t-pw').value,
+    password: debugMode ? 'prova' : document.getElementById('t-pw').value,
   });
 });
 $app.addEventListener('click', (ev) => {
@@ -83,7 +84,7 @@ function entry() {
     ${backup ? `<button type="button" class="btn btn-primary" data-act="resume">Riapri il tavolo della stanza ${esc(backup.code)}</button>` : ''}
     <form class="form" autocomplete="off">
       <div class="field"><label for="t-code">Codice stanza</label><input id="t-code" class="input-code" maxlength="4" autocapitalize="characters" spellcheck="false" required></div>
-      <div class="field"><label for="t-pw">Password della stanza</label><input id="t-pw" type="password" required></div>
+      ${debugMode ? '<p class="small">Modalità di prova: niente password da scrivere.</p>' : '<div class="field"><label for="t-pw">Password della stanza</label><input id="t-pw" type="password" required></div>'}
       <button type="submit" class="btn btn-primary">Apri il tavolo</button>
     </form>
     <footer class="foot">${themeSwitcher()}<p><a href="./">Torna all’app dei giocatori</a></p><p class="attrib">${ATTRIBUTION}</p></footer>
@@ -204,3 +205,14 @@ function gameView() {
     <footer class="t-foot attrib">${ATTRIBUTION}</footer>
   </main>`;
 }
+
+fetch('config.json')
+  .then((r) => r.json())
+  .then((c) => {
+    debugMode = Boolean(c.debug);
+    if (!view) {
+      formShown = false;
+      render();
+    }
+  })
+  .catch(() => {});

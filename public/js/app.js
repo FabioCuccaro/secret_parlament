@@ -153,6 +153,8 @@ function toast(text) {
 }
 
 const val = (id) => document.getElementById(id)?.value ?? '';
+// Con il server in modalità di prova la password non si scrive: vale sempre "prova".
+const pw = () => (config.debug ? 'prova' : val('f-pw'));
 
 const handlers = {
   tab: (el) => {
@@ -161,14 +163,14 @@ const handlers = {
   },
   join: () => {
     rememberName(val('f-name'));
-    send({ type: 'joinRoom', code: val('f-code'), password: val('f-pw'), name: val('f-name') });
+    send({ type: 'joinRoom', code: val('f-code'), password: pw(), name: val('f-name') });
   },
   create: () => {
     rememberName(val('f-name'));
     send({
       type: 'createRoom',
       name: val('f-name'),
-      password: val('f-pw'),
+      password: pw(),
       createPassword: val('f-admin'),
       debug: Boolean(document.getElementById('f-debug')?.checked),
     });
@@ -339,7 +341,7 @@ function lastName() {
 // ------------------------------------------------------------------ render
 
 function render(force = false) {
-  const screen = !state ? `entry:${ui.tab}:${config.createPasswordRequired}:${ui.notice ?? ''}` : 'room';
+  const screen = !state ? `entry:${ui.tab}:${config.createPasswordRequired}:${config.debug}:${ui.notice ?? ''}` : 'room';
   // Non ridisegnare il modulo d'ingresso mentre si scrive.
   if (!state && screen === lastScreen && !force) {
     document.getElementById('conn-line')?.replaceWith(connLine());
@@ -388,7 +390,7 @@ function entryScreen() {
     <form class="form" data-submit="${join ? 'join' : 'create'}" autocomplete="off">
       ${join ? field('f-code', 'Codice stanza', { hint: '4 lettere', attrs: 'class="input-code" maxlength="4" autocapitalize="characters" spellcheck="false" required' }) : ''}
       ${field('f-name', 'Il tuo nome', { value: lastName(), attrs: 'maxlength="20" autocomplete="nickname" required' })}
-      ${field('f-pw', 'Password della stanza', { type: 'password', hint: join ? '' : 'Almeno 3 caratteri. La dirai agli amici su Discord.', attrs: 'minlength="3" maxlength="64" required' })}
+      ${config.debug ? '<p class="small">Modalità di prova: niente password da scrivere (è “prova”).</p>' : field('f-pw', 'Password della stanza', { type: 'password', hint: join ? '' : 'Almeno 3 caratteri. La dirai agli amici su Discord.', attrs: 'minlength="3" maxlength="64" required' })}
       ${!join && config.createPasswordRequired ? field('f-admin', 'Password per creare stanze', { type: 'password', hint: 'Impostata da chi gestisce il server.' }) : ''}
       ${!join && config.debug ? '<label class="check"><input id="f-debug" type="checkbox" checked> Stanza di prova (puoi aggiungere giocatori finti e vedere tutto)</label>' : ''}
       <div class="actions">
