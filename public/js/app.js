@@ -6,6 +6,7 @@ import { connect, savedSession, pickRandomMove } from '../client.js';
 import { ATTRIBUTION, avatar, boardHtml, esc, lastVotes, logHtml, makeNameOf, playersHtml, policyCard, publicStatus, turnStrip } from './views.js';
 import { GOAL, PARTY_NAME, POWER_HELP, POWER_NAME, ROLE_NAME, WIN_REASON, errorText, knowledgeText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
+import { bust, partySeal } from './art.js';
 import { EMBLEMS, emblemLabel, seal } from './emblems.js';
 import { applyTheme, themeSwitcher } from './theme.js';
 
@@ -484,6 +485,7 @@ function lobbyScreen() {
         <p class="small">Condividi codice e password su Discord. Servono da ${room.minPlayers} a ${room.maxPlayers} giocatori.</p>
         <button type="button" class="btn btn-ghost btn-sm" data-act="copyCode">${icon.copy(14)} Copia codice e link</button>
       </div>
+      ${debugTools()}
       <div class="card">
         <div class="card-head"><span class="label">Giocatori</span><span class="count">${n} / ${room.maxPlayers}</span></div>
         <ol class="players">${rows}</ol>
@@ -496,7 +498,6 @@ function lobbyScreen() {
           return `<button type="button" class="emblem ${mine ? 'is-on' : ''}" data-act="emblem" data-e="${e}" ${owner && !mine ? 'disabled' : ''} aria-pressed="${mine}" aria-label="${emblemLabel(e)}">${seal(e, { large: true })}<span>${emblemLabel(e)}</span></button>`;
         }).join('')}</div>
       </div>
-      ${debugTools()}
     </section>
     <div class="bottom">
       <button type="button" class="btn ${me?.ready ? 'btn-ghost' : 'btn-primary'}" data-act="ready">${me?.ready ? 'Non sono pronto (modifica)' : 'Sono pronto'}</button>
@@ -572,8 +573,9 @@ function roleCard() {
     </div>
     <div class="dossier-body role-${role}">
       <div class="label">Il tuo ruolo segreto</div>
+      <div class="role-portrait role-portrait-${role}">${bust(role)}</div>
       <div class="role-name">${roleIcon(role, 40)} ${ROLE_NAME[role]}</div>
-      <div class="stamp stamp-${party}">${PARTY_NAME[party]}</div>
+      <div class="role-party">${partySeal(party)}<div class="stamp stamp-${party}">${PARTY_NAME[party]}</div></div>
       <p>${GOAL[role]}</p>
       ${knownList()}
     </div>

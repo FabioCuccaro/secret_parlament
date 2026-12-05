@@ -87,7 +87,34 @@ function render() {
   }
   formShown = false;
   $app.innerHTML = view.game ? gameView() : lobbyView();
+  fitToScreen();
 }
+
+/** Sui monitor/TV larghi tutta la plancia deve stare in una schermata: se è più alta della finestra la rimpicciolisco. */
+function fitToScreen() {
+  const el = $app.firstElementChild;
+  if (!el) return;
+  el.style.zoom = '';
+  el.style.minHeight = '';
+  if (window.innerWidth < 1000) return;
+  el.style.minHeight = '0';
+  let scale = 1;
+  // Rimpicciolire allarga il layout (e può cambiarne l'altezza): rifaccio il conto un paio di volte.
+  for (let i = 0; i < 4; i++) {
+    const need = el.getBoundingClientRect().height;
+    if (need <= window.innerHeight + 1) break;
+    scale = Math.max(0.5, scale * (window.innerHeight / need) * 0.99);
+    el.style.zoom = String(scale);
+  }
+  el.style.minHeight = `${window.innerHeight / scale}px`;
+}
+let fitTimer = null;
+const refit = () => {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(fitToScreen, 80);
+};
+window.addEventListener('resize', refit);
+document.addEventListener('fullscreenchange', refit);
 
 function entry() {
   const backup = savedSession('device', 'secretParlament.table');
@@ -221,9 +248,9 @@ function gameView() {
     <section class="t-grid">
       <div class="t-main">
         <div class="t-boards">
-          ${pileHtml('Mazzo', game.deckCount, 'Pesca 3')}
-          ${tableBoardsHtml(game)}
           ${pileHtml('Scarti', game.discardCount, 'Scartate')}
+          ${tableBoardsHtml(game)}
+          ${pileHtml('Mazzo', game.deckCount, 'Pesca 3')}
         </div>
         ${seats()}
       </div>

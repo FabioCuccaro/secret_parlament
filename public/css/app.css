@@ -1196,3 +1196,165 @@ details.card > summary {
     column-gap: 24px;
   }
 }
+
+
+/* ------------------------------------------------- illustrazioni e dettagli */
+.role-portrait {
+  align-self: center;
+  width: 150px;
+  height: 150px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  overflow: hidden;
+  padding: 8px 14px 0;
+  box-sizing: border-box;
+  background: repeating-linear-gradient(135deg, #dde6ef 0 8px, #cfdce9 8px 16px);
+  border-color: var(--lib);
+}
+.role-portrait-fascist {
+  background: repeating-linear-gradient(135deg, #f1ddd5 0 8px, #e8cdc2 8px 16px);
+  border-color: var(--fas);
+}
+.role-portrait-hitler {
+  background: repeating-linear-gradient(135deg, #e3c98a 0 8px, #d9bc77 8px 16px);
+  border-color: var(--fas);
+}
+.role-party {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.party-seal {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 50%;
+  padding: 11px;
+  box-sizing: border-box;
+  background: var(--paper, #f1e6cc);
+  border: 2px solid currentColor;
+  box-shadow: inset 0 0 0 3px var(--paper, #f1e6cc), inset 0 0 0 4.5px currentColor;
+}
+.party-seal-liberal {
+  color: var(--lib);
+}
+.party-seal-fascist {
+  color: var(--fas);
+}
+.pcard-emblem {
+  display: block;
+  width: 42px;
+  height: 42px;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--card-lib-shape);
+}
+.pcard-fascist .pcard-emblem {
+  background: var(--card-fas-shape);
+}
+.pcard-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 64%;
+}
+.pcard-lines i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.28;
+}
+.pcard-lines i:nth-child(2) {
+  width: 80%;
+}
+.pcard-lines i:nth-child(3) {
+  width: 55%;
+}
+.pcard-liberal .pcard-lines,
+.pcard-fascist .pcard-lines {
+  color: var(--ink);
+}
+
+/* Schede voto: gotico, doppio bordo, Nein scuro con grana. */
+.ballot-word {
+  font-family: 'UnifrakturCook', 'UnifrakturMaguntia', var(--font-display), serif;
+  font-weight: 700;
+  text-transform: none;
+  font-size: 54px;
+}
+.ballot-ja,
+.ballot-nein {
+  box-shadow: inset 0 0 0 4px var(--ballot-bg-inner, currentColor);
+  position: relative;
+}
+.ballot-ja {
+  border: 3px solid var(--ballot-ja-ink);
+  box-shadow: inset 0 0 0 3px var(--ballot-ja-bg), inset 0 0 0 4.5px var(--ballot-ja-ink);
+}
+.ballot-nein {
+  border: 3px solid var(--ballot-nein-ink);
+  box-shadow: inset 0 0 0 3px var(--ballot-nein-bg), inset 0 0 0 4.5px var(--ballot-nein-ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -1.6 1.1'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E");
+}
+
+/* Targhe dorate con borchie (Presidente / Cancelliere). */
+.plate-gold {
+  display: inline-block;
+  background: linear-gradient(180deg, #e7c46a, #c8962e 55%, #a9781b);
+  color: #1e1b16;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 1px 18px;
+  border-radius: 4px;
+  border: 2px solid #7a560f;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35), 0 3px 0 rgb(0 0 0 / 0.3);
+  position: relative;
+  line-height: 1.3;
+}
+.plate-gold::before,
+.plate-gold::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: #7a560f;
+}
+.plate-gold::before {
+  left: 5px;
+}
+.plate-gold::after {
+  right: 5px;
+}
+
+/* Timbro a inchiostro. */
+.stamp-ink {
+  display: inline-block;
+  border: 3px solid currentColor;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 14px;
+  border-radius: 4px;
+  transform: rotate(-6deg);
+  opacity: 0.92;
+  font-size: 22px;
+}
+.stamp-ink.lib {
+  color: var(--lib);
+}
+.stamp-ink.fas {
+  color: var(--fas);
+}
+
+.badge-pres {
+  background: linear-gradient(180deg, #e7c46a, #c8962e 55%, #a9781b);
+  color: #1e1b16;
+  border: 1.5px solid #7a560f;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+}
