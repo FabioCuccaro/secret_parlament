@@ -1,0 +1,195 @@
+// Schermo "tavolo": PC, TV o condivisione schermo su Discord. Riceve solo la
+// vista pubblica (nessun ruolo, nessuna carta in mano) finché la partita non finisce.
+
+import { connect, savedSession } from '../client.js';
+import { ATTRIBUTION, boardHtml, esc, initial, lastVotes, logHtml, makeNameOf, publicStatus, voteChip } from './views.js';
+import { ROLE_NAME, WIN_REASON, errorText } from './i18n.js';
+import { icon, roleIcon } from './icons.js';
+import { applyTheme, themeSwitcher } from './theme.js';
+
+const $app = document.getElementById('app');
+const $toast = document.getElementById('toast');
+let view = null;
+let conn = 'connecting';
+let formShown = false;
+
+applyTheme();
+
+const client = connect({
+  mode: 'table',
+  onStatus(s) {
+    conn = s;
+    render();
+  },
+  onMessage(msg) {
+    if (msg.type === 'error') toast(errorText(msg.code, msg.message));
+    if (msg.type === 'table') view = msg;
+    if (msg.type === 'roomClosed' || msg.type === 'left') {
+      view = null;
+      toast('La stanza è stata chiusa.');
+    }
+    if (msg.type === 'error' && msg.code === 'invalid_session') view = null;
+    render();
+  },
+});
+
+function toast(text) {
+  $toast.textContent = text;
+  $toast.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => ($toast.hidden = true), 4000);
+}
+
+$app.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  client.send({
+    type: 'watchRoom',
+    code: document.getElementById('t-code').value,
+    password: document.getElementById('t-pw').value,
+  });
+});
+$app.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (!el) return;
+  if (el.dataset.act === 'theme') {
+    applyTheme(el.dataset.v);
+    formShown = false;
+    render();
+  }
+  if (el.dataset.act === 'resume') client.resume(savedSession('device', 'secretParlament.table'));
+  if (el.dataset.act === 'unwatch') client.send({ type: 'unwatch' });
+  if (el.dataset.act === 'fullscreen') document.documentElement.requestFullscreen?.();
+});
+
+function render() {
+  if (!view) {
+    if (formShown) return; // non cancellare ciò che si sta scrivendo
+    formShown = true;
+    $app.innerHTML = entry();
+    return;
+  }
+  formShown = false;
+  $app.innerHTML = view.game ? gameView() : lobbyView();
+}
+
+function entry() {
+  const backup = savedSession('device', 'secretParlament.table');
+  return `<main class="screen screen-entry">
+    <header class="hero">
+      <div class="eyebrow">Plancia · tavolo</div>
+      <h1 class="display">Parliament</h1>
+      <p class="lead">Mostra il tavolo su un PC, una TV o in condivisione schermo su Discord. Si vedono solo le informazioni pubbliche: niente ruoli e niente carte in mano.</p>
+    </header>
+    ${backup ? `<button type="button" class="btn btn-primary" data-act="resume">Riapri il tavolo della stanza ${esc(backup.code)}</button>` : ''}
+    <form class="form" autocomplete="off">
+      <div class="field"><label for="t-code">Codice stanza</label><input id="t-code" class="input-code" maxlength="4" autocapitalize="characters" spellcheck="false" required></div>
+      <div class="field"><label for="t-pw">Password della stanza</label><input id="t-pw" type="password" required></div>
+      <button type="submit" class="btn btn-primary">Apri il tavolo</button>
+    </form>
+    <footer class="foot">${themeSwitcher()}<p><a href="./">Torna all’app dei giocatori</a></p><p class="attrib">${ATTRIBUTION}</p></footer>
+  </main>`;
+}
+
+function header(extra = '') {
+  const { room, game } = view;
+  const alive = game ? game.players.filter((p) => p.alive).length : 0;
+  return `<header class="t-head">
+    <div class="t-brand"><h1 class="display">Parliament</h1><span class="label">Plancia · tavolo</span></div>
+    <div class="t-info">
+      <span class="label">Stanza</span><span class="code">${esc(room.code)}</span>
+      ${game ? `<span class="chip">Turno ${game.round}</span><span class="small">${game.playerCount} giocatori, ${alive} in vita</span>` : ''}
+      ${extra}
+      ${conn !== 'open' ? '<span class="chip">Riconnessione…</span>' : ''}
+      <button type="button" class="btn btn-ghost btn-sm" data-act="fullscreen">Schermo intero</button>
+    </div>
+  </header>`;
+}
+
+function lobbyView() {
+  const { room } = view;
+  return `<main class="t-screen">
+    ${header()}
+    <section class="t-lobby">
+      <div class="card">
+        <div class="label">Codice della stanza</div>
+        <div class="big-code t-code">${esc(room.code)}</div>
+        <p class="lead">Entrate dal telefono con questo codice e la password condivisa su Discord.</p>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="label">In sala d’attesa</span><span class="count">${room.players.length} / ${room.maxPlayers}</span></div>
+        <div class="seats">${room.players
+          .map(
+            (p) => `<div class="seat ${p.connected ? '' : 'is-off'}"><span class="av av-lg">${initial(p.name)}</span><b>${esc(p.name)}</b>
+            <span class="small">${p.isHost ? 'host' : ''}${p.connected ? '' : ' offline'}</span></div>`,
+          )
+          .join('')}</div>
+        <p class="small">${room.players.length < room.minPlayers ? `Servono almeno ${room.minPlayers} giocatori.` : 'L’host può avviare la partita.'}</p>
+      </div>
+    </section>
+    <footer class="t-foot attrib">${ATTRIBUTION}</footer>
+  </main>`;
+}
+
+function seats() {
+  const { game, room } = view;
+  const nameOf = makeNameOf(room);
+  const connected = new Map(room.players.map((p) => [p.id, p.connected]));
+  const ev = lastVotes(game);
+  return `<div class="seats">${game.players
+    .map((p) => {
+      const tags = [];
+      if (p.isPresident) tags.push('<span class="badge badge-strong">Presidente</span>');
+      if (p.isChancellor) tags.push('<span class="badge badge-strong">Cancelliere</span>');
+      if (p.isNominee) tags.push('<span class="badge">Candidato</span>');
+      if (!p.alive) tags.push(`<span class="badge badge-dead">${icon.skull(12)} giustiziato</span>`);
+      else if (p.termLimited && game.phase === 'nomination') tags.push('<span class="badge badge-muted">non eleggibile</span>');
+      if (p.investigated && !p.role) tags.push('<span class="badge badge-muted">indagato</span>');
+      if (p.role) tags.push(`<span class="tag tag-${p.role === 'liberal' ? 'liberal' : 'fascist'}">${roleIcon(p.role, 13)} ${ROLE_NAME[p.role]}</span>`);
+      if (connected.get(p.id) === false && p.alive && !room.debug) tags.push('<span class="badge badge-muted">offline</span>');
+      const voting = game.phase === 'election' && p.alive ? `<span class="voted ${p.hasVoted ? 'is-on' : ''}">${p.hasVoted ? 'ha votato' : '…'}</span>` : '';
+      const vote = ev && p.alive ? voteChip(ev.votes[p.id]) : '';
+      return `<div class="seat ${p.alive ? '' : 'is-dead'} ${p.isPresident || p.isChancellor ? 'is-gov' : ''}">
+        <span class="av av-lg">${initial(nameOf(p.id))}</span><b class="pl-name">${esc(nameOf(p.id))}</b>
+        <span class="badges">${tags.join('')}</span>${voting}${vote}</div>`;
+    })
+    .join('')}</div>`;
+}
+
+function nowPanel() {
+  const { game, room } = view;
+  if (game.phase === 'game_over') {
+    const w = game.winner;
+    return `<div class="card now winner winner-${w.party}"><div class="label">Fine partita</div>
+      <h2 class="display">${roleIcon(w.party, 34)} Vincono i ${w.party === 'liberal' ? 'Liberali' : 'Fascisti'}</h2>
+      <p class="lead">${WIN_REASON[w.reason]} Tutti i ruoli sono ora scoperti.</p></div>`;
+  }
+  const s = publicStatus(game, room);
+  const ev = lastVotes(game);
+  let extra = '';
+  if (ev && game.phase !== 'election') {
+    const v = Object.values(ev.votes);
+    const ja = v.filter(Boolean).length;
+    extra = `<p class="small">Ultima votazione: Ja ${ja} · Nein ${v.length - ja}, governo ${ev.passed ? 'eletto' : 'bocciato'}.</p>`;
+  }
+  return `<div class="card now"><div class="label">Ora</div><h2 class="title">${s.title}</h2><p class="lead">${s.text}</p>${extra}</div>`;
+}
+
+function gameView() {
+  const { game, room } = view;
+  return `<main class="t-screen">
+    ${header()}
+    <section class="t-grid">
+      <div class="t-main">
+        ${boardHtml(game, { big: true })}
+        ${seats()}
+      </div>
+      <aside class="t-side">
+        ${nowPanel()}
+        <div class="card t-log"><div class="label">Cronologia</div>${logHtml(game, room, { limit: 30 })}</div>
+        <p class="small">Vista pubblica: nessun ruolo e nessuna carta in mano.</p>
+        ${themeSwitcher()}
+      </aside>
+    </section>
+    <footer class="t-foot attrib">${ATTRIBUTION}</footer>
+  </main>`;
+}

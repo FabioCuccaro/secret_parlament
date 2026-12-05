@@ -1,108 +1,22 @@
 <!doctype html>
-<html lang="it">
+<html lang="it" data-theme="dossier">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Secret Parlament – prova</title>
-<link rel="stylesheet" href="style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2EDE2">
+<meta name="robots" content="noindex">
+<title>Parliament</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/app.css">
+<script>try{var t=new URLSearchParams(location.search).get('tema')||localStorage.getItem('secretParlament.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
-<h1>Secret Parlament <span class="muted">(pagina di prova)</span></h1>
-<div class="status" id="status"></div>
-<div class="error" id="error"></div>
-
-<section id="entry">
-  <p id="resumeBox" hidden><button id="resumeBtn" class="primary">Riprendi il tuo posto</button></p>
-  <fieldset>
-    <legend>Entra in una stanza</legend>
-    <label>Codice stanza <input id="joinCode" autocapitalize="characters" maxlength="4"></label>
-    <label>Password <input id="joinPassword" type="password"></label>
-    <label>Il tuo nome <input id="joinName" maxlength="20"></label>
-    <button id="joinBtn" class="primary">Entra</button>
-  </fieldset>
-  <fieldset>
-    <legend>Crea una stanza</legend>
-    <label>Il tuo nome <input id="createName" maxlength="20"></label>
-    <label>Password della stanza <input id="createPassword" type="password"></label>
-    <label id="createPwBox" hidden>Password per creare stanze <input id="createAdminPassword" type="password"></label>
-    <button id="createBtn" class="primary">Crea</button>
-  </fieldset>
-  <p id="debugLink" hidden><a href="debug.html">Modalità di prova: controlla tutti i giocatori da solo</a></p>
-</section>
-
-<section id="room" hidden>
-  <h2>Stanza <span id="roomCode"></span> <span class="muted" id="roomStatus"></span></h2>
-  <ul id="players"></ul>
-  <div id="hostTools"></div>
-  <div id="actions"></div>
-  <h2>Vista di gioco (ciò che il server ti manda)</h2>
-  <pre id="view"></pre>
-  <button id="leaveBtn">Esci dalla stanza</button>
-</section>
-
-<script type="module">
-import { connect, savedSession, expandActions, escapeHtml } from './client.js';
-const $ = (id) => document.getElementById(id);
-let state = null;
-
-const client = connect({
-  onStatus: (s) => ($('status').textContent = { connecting: 'Connessione…', open: 'Connesso', closed: 'Disconnesso, riprovo…' }[s]),
-  onMessage(msg) {
-    if (msg.type === 'error') return ($('error').textContent = `${msg.code}: ${msg.message ?? ''}`);
-    $('error').textContent = '';
-    if (msg.type === 'state') state = msg;
-    if (['left', 'kicked', 'replaced'].includes(msg.type)) {
-      state = null;
-      if (msg.type === 'kicked') $('error').textContent = "Sei stato espulso dall'host.";
-      if (msg.type === 'replaced') $('error').textContent = 'Il tuo posto è stato aperto in un’altra scheda.';
-    }
-    render();
-  },
-});
-
-fetch('config.json').then((r) => r.json()).then((c) => {
-  $('debugLink').hidden = !c.debug;
-  $('createPwBox').hidden = !c.createPasswordRequired;
-});
-
-const backup = savedSession('device');
-if (backup && !client.session) {
-  $('resumeBox').hidden = false;
-  $('resumeBtn').onclick = () => client.resume(backup);
-}
-
-$('joinBtn').onclick = () =>
-  client.send({ type: 'joinRoom', code: $('joinCode').value, password: $('joinPassword').value, name: $('joinName').value });
-$('createBtn').onclick = () =>
-  client.send({ type: 'createRoom', name: $('createName').value, password: $('createPassword').value, createPassword: $('createAdminPassword').value });
-$('leaveBtn').onclick = () => client.send({ type: 'leave' });
-
-function render() {
-  $('entry').hidden = Boolean(state);
-  $('room').hidden = !state;
-  if (!state) return;
-  const { room, you, game } = state;
-  const nameOf = (id) => room.players.find((p) => p.id === id)?.name ?? id;
-  $('roomCode').textContent = room.code;
-  $('roomStatus').textContent = `(${room.status}, ${room.players.length}/${room.maxPlayers})`;
-  $('players').innerHTML = room.players
-    .map((p) => `<li class="${p.connected ? '' : 'off'}">${escapeHtml(p.name)}${p.isHost ? ' ★' : ''}${p.id === you.id ? ' (tu)' : ''}${p.connected ? '' : ' – offline'}
-      ${you.isHost && room.status === 'lobby' && p.id !== you.id ? `<button data-kick="${p.id}">Espelli</button>` : ''}</li>`)
-    .join('');
-  for (const b of document.querySelectorAll('[data-kick]')) b.onclick = () => client.send({ type: 'kick', playerId: b.dataset.kick });
-
-  let tools = '';
-  if (you.isHost && room.status !== 'playing') tools += '<button id="startBtn" class="primary">Inizia partita</button>';
-  if (you.isHost && room.status === 'finished') tools += '<button id="lobbyBtn">Torna alla stanza</button>';
-  $('hostTools').innerHTML = tools;
-  if ($('startBtn')) $('startBtn').onclick = () => client.send({ type: 'startGame' });
-  if ($('lobbyBtn')) $('lobbyBtn').onclick = () => client.send({ type: 'returnToLobby' });
-
-  const acts = expandActions(game, nameOf);
-  $('actions').innerHTML = acts.map((a, i) => `<button data-act="${i}">${escapeHtml(a.label)}</button>`).join('');
-  for (const b of document.querySelectorAll('[data-act]')) b.onclick = () => client.send({ type: 'action', action: acts[b.dataset.act].action });
-  $('view').textContent = JSON.stringify(game, null, 2) ?? '(nessuna partita)';
-}
-</script>
+<div id="app"><main class="screen"><p class="small">Caricamento…</p></main></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<noscript>Serve JavaScript per giocare.</noscript>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

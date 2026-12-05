@@ -10,8 +10,8 @@ In italiano, pensata per il telefono; la discussione avviene su Discord.
 ## Stato
 
 1. Motore delle regole + test
-2. **Server Node.js con WebSocket** (codice stanza + password, ognuno riceve solo ciò che può vedere) ← questa parte
-3. Interfaccia mobile in italiano
+2. Server Node.js con WebSocket (codice stanza + password, ognuno riceve solo ciò che può vedere)
+3. **Interfaccia mobile in italiano + schermo tavolo** ← questa parte
 4. Docker sul NAS + Cloudflare Tunnel
 
 ## Motore delle regole (`src/engine`)
@@ -89,15 +89,24 @@ Un solo processo Node serve i file del client (`public/`) e il WebSocket su `/ws
 
 ### Protocollo (JSON su `/ws`)
 
-Client → server: `createRoom {name, password, createPassword?, debug?}`, `joinRoom {code, password, name}`, `resume {code, token}`, `leave`, `kick {playerId}`, `startGame`, `returnToLobby`, `action {action: {type, ...}}` (vedi tabella azioni), `ping`.
+Client → server: `createRoom {name, password, createPassword?, debug?}`, `joinRoom {code, password, name}`, `resume {code, token}`, `leave`, `kick {playerId}`, `startGame`, `returnToLobby`, `action {action: {type, ...}}` (vedi tabella azioni), `watchRoom {code, password}` oppure `watchRoom {code, token}` (schermo tavolo), `unwatch`, `ping`.
 
-Server → client: `joined {code, token, playerId}`, `state {room, you, game}` (a ogni cambiamento), `error {code, message}`, `left`, `kicked`, `replaced` (il posto è stato aperto altrove), `pong`. I codici di errore sono stabili e in inglese, la UI li tradurrà.
+Server → client: `joined {code, token, playerId}`, `state {room, you, game}` (a ogni cambiamento), `watching {code, token}` e `table {room, game}` (schermo tavolo, `game` = `getPublicView`), `roomClosed`, `error {code, message}`, `left`, `kicked`, `replaced` (il posto è stato aperto altrove), `pong`. I codici di errore sono stabili e in inglese, la UI li tradurrà.
 
 ### Modalità di prova
 
 Con `DEBUG_MODE=1` la pagina `/debug.html` crea una stanza di prova in cui una persona sola controlla tutti i posti: aggiunge giocatori finti ("Prova 1", …), vede le viste di tutti affiancate con i loro pulsanti, e può far fare mosse casuali automatiche agli altri. Solo l'host della stanza di prova riceve tutte le viste (`debugState`) e può agire per gli altri (`debugAs {playerId, action}`, `debugAddPlayers {count}`); amici veri possono comunque entrare dalla pagina normale. Senza `DEBUG_MODE` questi messaggi vengono rifiutati.
 
-La pagina `/` è solo un client di prova minimale: l'interfaccia vera arriva al passo 3.
+Nella stanza di prova l'host può anche passare all'interfaccia vera (link in `/debug.html`, stessa scheda): gioca il suo posto come dal telefono, con i pulsanti "Aggiungi giocatori di prova" e "Fai giocare gli altri" (mosse casuali dei posti finti). Per provare più telefoni veri basta aprire più schede: ognuna tiene il proprio posto.
+
+## Interfaccia (`public/`)
+
+Niente build: HTML, CSS e moduli JavaScript serviti così come sono.
+
+- **`/`** – app per il telefono: ingresso (entra / crea stanza / riprendi il posto), sala d'attesa con codice da condividere, ruolo segreto "tieni premuto per vedere" (si rivede dal pulsante Ruolo), nomina, voto Ja/Nein (modificabile finché non votano tutti), Presidente che scarta, Cancelliere che promulga o propone il veto, risposta al veto, poteri presidenziali (indagine e anteprima mostrate solo a chi le usa), tabellone, giocatori con i voti dell'ultima votazione, informazioni riservate, cronologia, fine partita con tutti i ruoli. Azioni irreversibili con selezione + conferma.
+- **`/tavolo.html`** – schermo per PC, TV o condivisione su Discord: si collega con codice e password della stanza e riceve solo la vista pubblica (nessun ruolo, nessuna carta), con tabellone grande, giocatori, voti, "cosa succede ora" e cronologia. Massimo 4 schermi tavolo per stanza.
+- Testi: tutto in italiano in `js/i18n.js`, compresi i codici di errore di server e motore (un test controlla che non ne manchi nessuno).
+- **Stili**: due temi, *Dossier* (carta e inchiostro) e *Notte* (scuro), scelti dal menu e ricordati sul dispositivo; `?tema=notte` nell'indirizzo li forza (comodo per il tavolo). Colori, font, angoli, sfondo e aspetto delle carte sono variabili in `css/themes.css`: per rifinire carte, sfondi e scritte si cambia solo quel file. Ogni colore di partito è sempre accompagnato da forma ed etichetta (cerchio con croce = Liberale, triangolo = Fascista, corona = Hitler). I font arrivano da Google Fonts, con ripiego sui font di sistema.
 
 ## Test
 
