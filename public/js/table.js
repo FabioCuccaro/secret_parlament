@@ -190,11 +190,14 @@ function gameView() {
     ${header()}
     <section class="t-grid">
       <div class="t-main">
-        ${tableBoardsHtml(game)}
+        <div class="t-boards">
+          ${pileHtml('Mazzo', game.deckCount, 'Pesca 3')}
+          ${tableBoardsHtml(game)}
+          ${pileHtml('Scarti', game.discardCount, 'Scartate')}
+        </div>
         ${seats()}
       </div>
       <aside class="t-side">
-        <div class="piles">${pileHtml('Mazzo', game.deckCount, 'Pesca 3')}${pileHtml('Scarti', game.discardCount, 'Scartate')}</div>
         ${nowPanel()}
         ${turnStrip(game, room)}
         <div class="card t-log"><div class="label">Cronologia</div>${logHtml(game, room, { limit: 30 })}</div>

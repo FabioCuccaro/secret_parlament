@@ -34,7 +34,7 @@
 }
 .t-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 24px;
   align-items: start;
 }
@@ -49,11 +49,17 @@
 }
 
 /* ---------------------------------------------------------------- plance */
+.t-boards {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+}
 .plance {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  max-width: 820px;
+  min-width: 0;
 }
 .plancia {
   border-radius: 10px;
@@ -266,12 +272,6 @@
 }
 
 /* ---------------------------------------------------------------- pile */
-.piles {
-  display: flex;
-  justify-content: center;
-  gap: 26px;
-  padding-top: 6px;
-}
 .pile-wrap {
   display: flex;
   flex-direction: column;
@@ -280,8 +280,8 @@
 }
 .pile {
   position: relative;
-  width: 100px;
-  height: 136px;
+  width: 92px;
+  height: 128px;
   border-radius: 6px;
   background:
     linear-gradient(160deg, transparent 0 22%, var(--pile-stripe-2) 22% 34%, transparent 34% 40%, var(--pile-stripe-1) 40% 52%, transparent 52%),
