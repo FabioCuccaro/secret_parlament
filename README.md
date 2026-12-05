@@ -9,8 +9,8 @@ In italiano, pensata per il telefono; la discussione avviene su Discord.
 
 ## Stato
 
-1. **Motore delle regole + test** ← questa parte
-2. Server Node.js con WebSocket (codice stanza + password, ognuno riceve solo ciò che può vedere)
+1. Motore delle regole + test
+2. **Server Node.js con WebSocket** (codice stanza + password, ognuno riceve solo ciò che può vedere) ← questa parte
 3. Interfaccia mobile in italiano
 4. Docker sul NAS + Cloudflare Tunnel
 
@@ -57,10 +57,52 @@ const view = getPlayerView(state, 'anna'); // da inviare solo ad anna
 
 Non incluse: le varianti di bilanciamento non ufficiali di alcuni siti (es. una legge fascista iniziale con 6 giocatori).
 
+## Server (`src/server`)
+
+```sh
+npm install
+npm start          # http://localhost:8100
+npm run dev        # come sopra, con la modalità di prova attiva
+```
+
+Un solo processo Node serve i file del client (`public/`) e il WebSocket su `/ws`, sulla stessa porta: dietro Cloudflare Tunnel basta puntare a quella porta. Lo stato è in memoria: riavviando il container le stanze si perdono.
+
+### Variabili d'ambiente
+
+| Variabile | Predefinito | Cosa fa |
+|---|---|---|
+| `PORT` | `8100` | porta HTTP/WebSocket |
+| `HOST` | `0.0.0.0` | interfaccia di ascolto |
+| `CREATE_ROOM_PASSWORD` | vuota | se impostata, serve anche questa per **creare** una stanza (consigliato una volta esposto su internet) |
+| `TRUST_PROXY` | `0` | `1` dietro Cloudflare: usa `CF-Connecting-IP` per il limite di tentativi |
+| `ALLOWED_ORIGINS` | vuota | origini ammesse per il WebSocket, es. `https://gioco.tuodominio.it` |
+| `MAX_ROOMS` | `50` | stanze aperte contemporaneamente |
+| `ROOM_IDLE_MINUTES` | `720` | una stanza senza nessuno connesso viene chiusa dopo questo tempo |
+| `DEBUG_MODE` | `0` | `1` attiva la modalità di prova (vedi sotto). **Mai in produzione.** |
+
+### Come funziona
+
+- **Stanze**: chi crea sceglie nome e password e diventa host; riceve un codice di 4 lettere. Gli altri entrano con codice, password e nome (unico nella stanza). 5–10 giocatori; l'host può espellere nella stanza d'attesa e avvia la partita. A fine partita può tornare alla stanza o iniziarne subito un'altra.
+- **Riconnessione**: entrando si riceve un token segreto del proprio posto. Il client lo salva in `sessionStorage` (riprende da solo dopo un ricaricamento o il blocco del telefono) e una copia in `localStorage`, offerta con un pulsante "Riprendi" in una scheda nuova: così due schede dello stesso browser non si rubano il posto. Chi ha perso il token può riprendersi un posto **offline** a partita in corso rientrando con codice, password e lo stesso nome (il vecchio token smette di valere). Le connessioni morte vengono chiuse con un heartbeat ogni 30 s, e gli altri vedono il giocatore offline.
+- **Cosa riceve ogni client**: solo `getPlayerView` per il proprio posto più i dati pubblici della stanza (nomi, chi è connesso, host). Lo stato completo, i token e gli hash delle password non escono dal server.
+- **Validazione**: ogni messaggio è JSON di massimo 4 KB; per le azioni di gioco si tengono solo i campi previsti con il tipo giusto e l'id del giocatore lo decide il server, poi il motore controlla le regole. Password delle stanze salvate con scrypt; massimo 10 tentativi falliti per IP ogni 10 minuti; stesso errore per codice inesistente e password sbagliata.
+
+### Protocollo (JSON su `/ws`)
+
+Client → server: `createRoom {name, password, createPassword?, debug?}`, `joinRoom {code, password, name}`, `resume {code, token}`, `leave`, `kick {playerId}`, `startGame`, `returnToLobby`, `action {action: {type, ...}}` (vedi tabella azioni), `ping`.
+
+Server → client: `joined {code, token, playerId}`, `state {room, you, game}` (a ogni cambiamento), `error {code, message}`, `left`, `kicked`, `replaced` (il posto è stato aperto altrove), `pong`. I codici di errore sono stabili e in inglese, la UI li tradurrà.
+
+### Modalità di prova
+
+Con `DEBUG_MODE=1` la pagina `/debug.html` crea una stanza di prova in cui una persona sola controlla tutti i posti: aggiunge giocatori finti ("Prova 1", …), vede le viste di tutti affiancate con i loro pulsanti, e può far fare mosse casuali automatiche agli altri. Solo l'host della stanza di prova riceve tutte le viste (`debugState`) e può agire per gli altri (`debugAs {playerId, action}`, `debugAddPlayers {count}`); amici veri possono comunque entrare dalla pagina normale. Senza `DEBUG_MODE` questi messaggi vengono rifiutati.
+
+La pagina `/` è solo un client di prova minimale: l'interfaccia vera arriva al passo 3.
+
 ## Test
 
 ```sh
 npm test
 ```
 
-Usa il test runner integrato di Node (`node:test`): test mirati per ogni regola, più 500 partite casuali complete che verificano invarianti (17 carte, viste senza segreti, ogni partita termina, tutte le condizioni di vittoria raggiungibili).
+Usa il test runner integrato di Node (`node:test`). Server: stanze, password, limite tentativi, riconnessione, viste filtrate, validazione delle azioni, modalità di prova, partite complete giocate tramite server e una prova end-to-end con WebSocket veri. Motore: test mirati per ogni regola, più 500 partite casuali complete che verificano invarianti (17 carte, viste senza segreti, ogni partita termina, tutte le condizioni di vittoria raggiungibili).
