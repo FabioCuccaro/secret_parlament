@@ -89,9 +89,9 @@
   margin-bottom: 10px;
 }
 .plaque {
-  background: linear-gradient(180deg, #e7c46a, #c8962e 55%, #a9781b);
+  background: linear-gradient(180deg, #e3e6e8, #a7aeb4 55%, #767d83);
   color: #1e1b16;
-  border: 2px solid #7a560f;
+  border: 2px solid #4a5055;
   box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35), 0 3px 0 rgb(0 0 0 / 0.3);
   border-radius: 4px;
   padding: 2px 22px;
@@ -635,10 +635,10 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(circle at 35% 30%, #f0d28a, #9a6e15 70%) 8px 8px / 10px 10px no-repeat,
-    radial-gradient(circle at 35% 30%, #f0d28a, #9a6e15 70%) calc(100% - 8px) 8px / 10px 10px no-repeat,
-    radial-gradient(circle at 35% 30%, #f0d28a, #9a6e15 70%) 8px calc(100% - 8px) / 10px 10px no-repeat,
-    radial-gradient(circle at 35% 30%, #f0d28a, #9a6e15 70%) calc(100% - 8px) calc(100% - 8px) / 10px 10px no-repeat;
+    radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) 8px 8px / 10px 10px no-repeat,
+    radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) calc(100% - 8px) 8px / 10px 10px no-repeat,
+    radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) 8px calc(100% - 8px) / 10px 10px no-repeat,
+    radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) calc(100% - 8px) calc(100% - 8px) / 10px 10px no-repeat;
 }
 .frieze {
   height: 14px;
@@ -654,42 +654,268 @@
   background-size: 16px 14px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M2 12q4-10 12-10q-2 8-12 10z' fill='%23f1e6cc' opacity='.8'/%3E%3C/svg%3E");
 }
-/* numero grande in trasparenza dentro le caselle */
+/* numero piccolo in alto a sinistra */
 .space {
   position: relative;
   overflow: hidden;
-  isolation: isolate;
 }
-.space[data-n]::before {
-  content: attr(data-n);
+.space-no {
   position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-family: var(--font-display);
-  font-size: 110px;
-  line-height: 1;
-  color: rgb(255 255 255 / 0.12);
-  pointer-events: none;
+  top: 7px;
+  left: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(255 255 255 / 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.power-ico {
+  display: inline-flex;
 }
 /* Presidente: targa dorata con borchie */
 .plate-pres {
-  background: linear-gradient(180deg, #e7c46a, #c8962e 55%, #a9781b);
+  background: linear-gradient(180deg, #e3e6e8, #a7aeb4 55%, #767d83);
   color: #1e1b16;
-  border: 2px solid #7a560f;
+  border: 2px solid #4a5055;
   border-left-width: 2px;
   box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35), 0 3px 0 rgb(0 0 0 / 0.3);
 }
-.space:not(.space-empty)[data-n]::before {
-  left: auto;
-  top: auto;
-  right: 6px;
-  bottom: 2px;
-  transform: none;
-  font-size: 54px;
-  color: rgb(255 255 255 / 0.1);
-}
 .plancia-rule {
   padding-left: 14px;
+}
+
+/* Schermi larghi: si usa tutta la finestra. Le caselle si allargano ma non diventano più alte. */
+@media (min-width: 1000px) {
+  .t-screen {
+    max-width: none;
+    padding: 20px 28px;
+    gap: 16px;
+  }
+  .t-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 22vw, 460px);
+  }
+  /* Caselle e leggi restano nel formato carta 5:7; la larghezza dipende dall'altezza della finestra. */
+  .t-screen {
+    --card-w: clamp(110px, calc((100vh - 560px) * 5 / 14), 240px);
+  }
+  .spaces {
+    grid-template-columns: repeat(6, minmax(0, var(--card-w)));
+    justify-content: space-between;
+  }
+  .plancia-lib .spaces {
+    grid-template-columns: repeat(5, minmax(0, var(--card-w)));
+  }
+}
+
+/* Legge promulgata: riempie tutta la casella, senza inclinazione, con borchie grigie. */
+.art {
+  transform: none;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 10px 10px;
+}
+.art .art-shape .ico {
+  width: 72px;
+  height: 72px;
+}
+.art-word {
+  font-size: clamp(20px, 2.2vw, 30px);
+}
+.art-top {
+  font-size: 10px;
+}
+.art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) 6px 6px / 8px 8px no-repeat,
+    radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) calc(100% - 6px) 6px / 8px 8px no-repeat,
+    radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) 6px calc(100% - 6px) / 8px 8px no-repeat,
+    radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) calc(100% - 6px) calc(100% - 6px) / 8px 8px no-repeat;
+}
+
+/* Legge promulgata, design C17: foglio con emblema, righe e bollo. */
+.art {
+  background: var(--paper, #f1e6cc);
+  color: var(--ink);
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 10px 10px;
+  border: 2.5px solid var(--lib);
+}
+.art-fascist {
+  border-color: var(--fas);
+}
+.art-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.art-emblem {
+  width: 34%;
+  max-width: 54px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  padding: 18%;
+  box-sizing: border-box;
+  background: var(--lib);
+}
+.art-fascist .art-emblem {
+  background: var(--fas);
+}
+.art-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.art .art-word {
+  font-size: clamp(16px, 1.7vw, 24px);
+  color: var(--lib);
+  line-height: 1;
+}
+.art-fascist .art-word {
+  color: var(--fas);
+}
+.art-sub {
+  font-family: var(--font-label);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.art-rule {
+  height: 2px;
+  background: var(--lib);
+}
+.art-fascist .art-rule {
+  background: var(--fas);
+}
+.art-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.art-lines i {
+  display: block;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--lib);
+  opacity: 0.28;
+}
+.art-fascist .art-lines i {
+  background: var(--fas);
+}
+.art-lines i:nth-child(2) { width: 88%; }
+.art-lines i:nth-child(3) { width: 70%; }
+.art-lines i:nth-child(4) { width: 92%; }
+.art-lines i:nth-child(5) { width: 55%; }
+.art-seal {
+  margin-top: auto;
+  border: 1.5px dashed var(--lib);
+  color: var(--lib);
+  font-family: var(--font-label);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 3px 2px;
+}
+.art-fascist .art-seal {
+  border-color: var(--fas);
+  color: var(--fas);
+}
+.art .art-shape,
+.art-top {
+  display: none;
+}
+.art-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.art-emblem {
+  display: block;
+  width: 44px;
+  max-width: none;
+  padding: 9px;
+}
+.art-seal {
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+}
+.art .art-word {
+  font-size: clamp(16px, 1.6vw, 22px);
+}
+.art-seal {
+  margin: auto 8px 4px;
+}
+
+/* Schermi larghi: meno spazio sprecato in verticale, così le carte possono essere più grandi. */
+@media (min-width: 1000px) {
+  .t-screen {
+    --card-w: clamp(120px, calc((100vh - 440px) * 5 / 14), 260px);
+    gap: 10px;
+    padding-top: 12px;
+    padding-bottom: 8px;
+  }
+  .plance {
+    gap: 12px;
+  }
+  .plancia-title {
+    margin-bottom: 4px;
+  }
+  .frieze {
+    margin-bottom: 6px;
+  }
+  .tracker {
+    margin-top: 8px;
+    padding: 5px 14px;
+  }
+  .t-foot {
+    font-size: 10px;
+    margin-top: 0;
+  }
+  .plancia-rule {
+    margin: 4px 0 0;
+  }
+}
+/* Il tracciato dei governi falliti va a destra delle leggi liberali: niente buchi tra le carte. */
+@media (min-width: 1000px) {
+  .plancia-lib {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+    column-gap: 16px;
+    align-items: stretch;
+  }
+  .plancia-lib > .plancia-title,
+  .plancia-lib > .frieze {
+    grid-column: 1 / -1;
+  }
+  .plancia-lib .tracker {
+    margin: 0 8px 0 0;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    row-gap: 14px;
+    padding: 12px;
+  }
+  .plancia-lib .tracker > .label {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .plancia-lib .tracker-note {
+    flex-basis: 100%;
+    text-align: center;
+  }
 }
