@@ -16,9 +16,9 @@ let debugMode = false;
 const HISTORY_KEY = 'secretParlament.tableHistory';
 function showHistory() {
   try {
-    return localStorage.getItem(HISTORY_KEY) !== '0';
+    return localStorage.getItem(HISTORY_KEY) === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 

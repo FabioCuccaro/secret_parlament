@@ -623,7 +623,8 @@ function gameScreen() {
         ${debugTools()}
       </div>
       <div class="col col-info">
-        ${boardHtml(game)}
+        <div class="col col-board">${boardHtml(game)}</div>
+        <div class="col col-people">
         ${
           game.phase === 'game_over'
             ? ''
@@ -636,6 +637,7 @@ function gameScreen() {
           <summary class="label">Cronologia</summary>
           ${logHtml(game, room)}
         </details>
+        </div>
       </div>
     </section>
     ${ui.roleOpen ? roleOverlay() : ''}
