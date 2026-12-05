@@ -846,8 +846,8 @@ details.card > summary {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto 1fr;
   gap: 14px;
   min-height: 320px;
   user-select: none;
@@ -860,7 +860,7 @@ details.card > summary {
   padding-bottom: 12px;
 }
 .dossier-cover {
-  flex: 1;
+  grid-area: 2 / 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -872,16 +872,19 @@ details.card > summary {
 .dossier-cover p {
   margin: 0;
 }
+/* Copertina e ruolo occupano la stessa cella: l'altezza non cambia quando si scopre. */
 .dossier-body {
-  display: none;
+  grid-area: 2 / 1;
+  visibility: hidden;
+  display: flex;
   flex-direction: column;
   gap: 12px;
 }
 .dossier.is-revealed .dossier-cover {
-  display: none;
+  visibility: hidden;
 }
 .dossier.is-revealed .dossier-body {
-  display: flex;
+  visibility: visible;
 }
 .dossier-body p {
   margin: 0;
