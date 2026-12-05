@@ -2,7 +2,7 @@
 // vista pubblica (nessun ruolo, nessuna carta in mano) finché la partita non finisce.
 
 import { connect, savedSession } from '../client.js';
-import { ATTRIBUTION, esc, initial, lastVotes, logHtml, makeNameOf, miniBallot, pileHtml, publicStatus, tableBoardsHtml, turnStrip } from './views.js';
+import { ATTRIBUTION, avatar, esc, lastVotes, logHtml, makeNameOf, miniBallot, pileHtml, publicStatus, tableBoardsHtml, turnStrip } from './views.js';
 import { ROLE_NAME, WIN_REASON, errorText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
 import { applyTheme, themeSwitcher } from './theme.js';
@@ -120,7 +120,7 @@ function lobbyView() {
         <div class="card-head"><span class="label">In sala d’attesa</span><span class="count">${room.players.length} / ${room.maxPlayers}</span></div>
         <div class="seats">${room.players
           .map(
-            (p) => `<div class="seat ${p.connected ? '' : 'is-off'}"><span class="av av-lg">${initial(p.name)}</span><b>${esc(p.name)}</b>
+            (p) => `<div class="seat ${p.connected ? '' : 'is-off'}">${avatar(room, p.id, true)}<b>${esc(p.name)}</b>
             <span class="small">${p.isHost ? 'host' : ''}${p.connected ? '' : ' offline'}</span></div>`,
           )
           .join('')}</div>
@@ -158,7 +158,7 @@ function seats() {
       }
       return `<div class="seat-wrap ${p.alive ? '' : 'is-dead'}">${plate}
         <div class="seat ${p.isPresident || p.isChancellor ? 'is-gov' : ''}">
-          <div class="seat-id"><span class="av av-lg">${initial(nameOf(p.id))}</span><b class="pl-name">${esc(nameOf(p.id))}</b><span class="badges">${tags.join('')}</span></div>
+          <div class="seat-id">${avatar(room, p.id, true)}<b class="pl-name">${esc(nameOf(p.id))}</b><span class="badges">${tags.join('')}</span></div>
           ${ballot}
         </div></div>`;
     })

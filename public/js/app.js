@@ -3,9 +3,10 @@
 // (carta o giocatore selezionati, voto dato, ruolo già visto).
 
 import { connect, savedSession, pickRandomMove } from '../client.js';
-import { ATTRIBUTION, boardHtml, esc, initial, lastVotes, logHtml, makeNameOf, playersHtml, policyCard, publicStatus, turnStrip } from './views.js';
+import { ATTRIBUTION, avatar, boardHtml, esc, lastVotes, logHtml, makeNameOf, playersHtml, policyCard, publicStatus, turnStrip } from './views.js';
 import { GOAL, PARTY_NAME, POWER_HELP, POWER_NAME, ROLE_NAME, WIN_REASON, errorText, knowledgeText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
+import { EMBLEMS, emblemLabel, seal } from './emblems.js';
 import { applyTheme, themeSwitcher } from './theme.js';
 
 const $app = document.getElementById('app');
@@ -190,6 +191,7 @@ const handlers = {
     ui.menuOpen = false;
     send({ type: 'leave' });
   },
+  emblem: (el) => send({ type: 'setEmblem', emblem: el.dataset.e }),
   kick: (el) => {
     const name = makeNameOf(state.room)(el.dataset.id);
     if (confirm(`Togliere ${name} dalla stanza?`)) send({ type: 'kick', playerId: el.dataset.id });
@@ -456,7 +458,7 @@ function lobbyScreen() {
   const rows = room.players
     .map(
       (p) => `<li class="pl ${p.connected ? '' : 'is-off'} ${p.id === you.id ? 'is-me' : ''}">
-      <span class="av">${initial(p.name)}</span>
+      ${avatar(room, p.id)}
       <span class="pl-main"><span class="pl-name">${esc(p.name)}${p.id === you.id ? ' <small>(tu)</small>' : ''}</span>
       <span class="badges">${p.isHost ? `<span class="badge">${icon.star(12)} host</span>` : ''}${p.connected ? '' : '<span class="badge badge-muted">offline</span>'}</span></span>
       ${you.isHost && p.id !== you.id ? `<button type="button" class="btn btn-ghost btn-sm" data-act="kick" data-id="${esc(p.id)}" aria-label="Togli ${esc(p.name)}">${icon.close(14)}</button>` : ''}
@@ -476,6 +478,14 @@ function lobbyScreen() {
       <div class="card">
         <div class="card-head"><span class="label">Giocatori</span><span class="count">${n} / ${room.maxPlayers}</span></div>
         <ol class="players">${rows}</ol>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="label">Il tuo simbolo</span></div>
+        <div class="emblems">${EMBLEMS.map((e) => {
+          const owner = room.players.find((p) => p.emblem === e);
+          const mine = owner?.id === you.id;
+          return `<button type="button" class="emblem ${mine ? 'is-on' : ''}" data-act="emblem" data-e="${e}" ${owner && !mine ? 'disabled' : ''} aria-pressed="${mine}" aria-label="${emblemLabel(e)}">${seal(e, { large: true })}<span>${emblemLabel(e)}</span></button>`;
+        }).join('')}</div>
       </div>
       ${debugTools()}
     </section>
@@ -502,7 +512,7 @@ function knownList() {
   else if (game.playerCount <= 6) note = `Con ${game.playerCount} giocatori Hitler e il Fascista si conoscono.`;
   const rows = others
     .map(
-      (p) => `<li class="pl"><span class="av">${initial(nameOf(p.id))}</span><span class="pl-main"><span class="pl-name">${esc(nameOf(p.id))}</span></span>
+      (p) => `<li class="pl">${avatar(room, p.id)}<span class="pl-main"><span class="pl-name">${esc(nameOf(p.id))}</span></span>
       <span class="tag tag-${p.role === 'liberal' ? 'liberal' : 'fascist'}">${roleIcon(p.role, 13)} ${ROLE_NAME[p.role]}</span></li>`,
     )
     .join('');
@@ -622,7 +632,7 @@ function targetList(targets, { act: a = 'pick', dangerous = false } = {}) {
   return `<div class="targets">${targets
     .map(
       (id) => `<button type="button" class="target ${ui.pick === id ? 'is-selected' : ''} ${dangerous ? 'target-danger' : ''}" data-act="${a}" data-id="${esc(id)}" aria-pressed="${ui.pick === id}">
-      <span class="av">${initial(nameOf(id))}</span><span>${esc(nameOf(id))}</span>${ui.pick === id ? icon.check(18) : ''}</button>`,
+      ${avatar(room, id)}<span>${esc(nameOf(id))}</span>${ui.pick === id ? icon.check(18) : ''}</button>`,
     )
     .join('')}</div>`;
 }
@@ -659,9 +669,9 @@ function phasePanel() {
         <div class="label">${a ? 'Tocca a te · Votazione' : 'Votazione'}</div>
         <h1 class="title">Votate il governo</h1>
         <div class="gov">
-          <div class="gov-p"><span class="av av-lg">${initial(makeNameOf(room)(game.presidentId))}</span><b>${n(game.presidentId)}</b><span class="label">Presidente</span></div>
+          <div class="gov-p">${avatar(room, game.presidentId, true)}<b>${n(game.presidentId)}</b><span class="label">Presidente</span></div>
           <span class="gov-plus">+</span>
-          <div class="gov-p"><span class="av av-lg">${initial(makeNameOf(room)(game.nomineeId))}</span><b>${n(game.nomineeId)}</b><span class="label">Candidato Cancelliere</span></div>
+          <div class="gov-p">${avatar(room, game.nomineeId, true)}<b>${n(game.nomineeId)}</b><span class="label">Candidato Cancelliere</span></div>
         </div>
         ${
           a
@@ -753,7 +763,7 @@ function gameOverPanel() {
   const mine = game.you ? (game.you.party === w.party ? 'Hai vinto!' : 'Hai perso.') : '';
   const rows = game.players
     .map(
-      (p) => `<li class="pl ${p.alive ? '' : 'is-dead'} ${p.id === you.id ? 'is-me' : ''}"><span class="av">${initial(nameOf(p.id))}</span>
+      (p) => `<li class="pl ${p.alive ? '' : 'is-dead'} ${p.id === you.id ? 'is-me' : ''}">${avatar(room, p.id)}
       <span class="pl-main"><span class="pl-name">${esc(nameOf(p.id))}${p.id === you.id ? ' <small>(tu)</small>' : ''}</span></span>
       <span class="tag tag-${p.role === 'liberal' ? 'liberal' : 'fascist'}">${roleIcon(p.role, 13)} ${ROLE_NAME[p.role]}</span></li>`,
     )

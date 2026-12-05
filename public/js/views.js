@@ -5,10 +5,17 @@ import { escapeHtml as esc } from '../client.js';
 import { PLAYER_RULE, POWER_NAME, POWER_SHORT, POWER_TEXT, ROLE_NAME, PARTY_NAME, logText, visibleLog } from './i18n.js';
 import { ROUND_END, STEPS, stepIndex, whoActs } from './turn.js';
 import { icon, roleIcon } from './icons.js';
+import { seal } from './emblems.js';
 
 export { esc };
 
 export const initial = (name) => esc([...(name ?? '?').trim()][0]?.toUpperCase() ?? '?');
+
+/** Sigillo del giocatore (per id o per nome) al posto dell'iniziale. */
+export function avatar(room, who, large = false) {
+  const p = (room?.players ?? []).find((x) => x.id === who || x.name === who);
+  return seal(p?.emblem, { large });
+}
 
 export function makeNameOf(room) {
   const names = new Map((room?.players ?? []).map((p) => [p.id, p.name]));
@@ -124,7 +131,7 @@ export function playersHtml(game, room, { youId = null, table = false } = {}) {
     const voted = game.phase === 'election' && p.alive ? `<span class="voted ${p.hasVoted ? 'is-on' : ''}">${p.hasVoted ? 'ha votato' : 'deve votare'}</span>` : '';
     const vote = ev && p.alive ? voteChip(ev.votes[p.id]) : '';
     return `<li class="pl ${p.alive ? '' : 'is-dead'} ${p.id === youId ? 'is-me' : ''} ${p.isPresident || p.isChancellor ? 'is-gov' : ''}">
-      <span class="av">${initial(nameOf(p.id))}</span>
+      ${avatar(room, p.id)}
       <span class="pl-main"><span class="pl-name">${esc(nameOf(p.id))}${p.id === youId ? ' <small>(tu)</small>' : ''}</span>
       <span class="badges">${badges.join('')}</span></span>
       ${voted}${vote}

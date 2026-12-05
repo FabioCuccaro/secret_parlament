@@ -274,3 +274,20 @@
   --pile-stripe-1: var(--lib);
   --pile-stripe-2: var(--fas);
 }
+
+/* Sigilli dei giocatori: tinte neutre, diverse dal blu e dal rosso dei partiti. */
+:root {
+  --seal-bg: var(--paper, #f1e6cc);
+  --seal-gufo: #b07a1e;
+  --seal-volpe: #5e6b2f;
+  --seal-torre: #1f6f6b;
+  --seal-stella: #6b3a5e;
+  --seal-chiave: #44525f;
+  --seal-bilancia: #7a4b2a;
+  --seal-luna: #8a6a00;
+  --seal-fiamma: #3f5a3a;
+  --seal-ancora: #7b4a62;
+  --seal-cilindro: #2f4b6e;
+  --seal-occhio: #6a5a1f;
+  --seal-penna: #4d3b55;
+}

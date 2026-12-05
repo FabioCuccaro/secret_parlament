@@ -123,6 +123,23 @@ describe('stanze', () => {
     assert.equal(again.last().code, 'invalid_session');
   });
 
+  it('ogni giocatore ha un simbolo diverso e può cambiarlo se libero', () => {
+    const hub = makeHub();
+    const { host, conns } = roomWith(hub, 3);
+    const players = host.last('state').room.players;
+    assert.equal(new Set(players.map((p) => p.emblem)).size, 3);
+    const mine = players[0].emblem;
+    const taken = players[1].emblem;
+    hub.handle(host, { type: 'setEmblem', emblem: taken });
+    assert.equal(host.last().code, 'emblem_taken');
+    hub.handle(host, { type: 'setEmblem', emblem: 'non-esiste' });
+    assert.equal(host.last().code, 'invalid_emblem');
+    hub.handle(host, { type: 'setEmblem', emblem: 'penna' });
+    assert.equal(conns[1].last('state').room.players[0].emblem, 'penna');
+    hub.handle(conns[1], { type: 'setEmblem', emblem: mine });
+    assert.equal(host.last('state').room.players[1].emblem, mine);
+  });
+
   it('messaggi sconosciuti o fuori stanza danno errore senza far cadere il server', () => {
     const hub = makeHub();
     const c = fakeConn();

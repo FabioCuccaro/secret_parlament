@@ -115,3 +115,8 @@ npm test
 ```
 
 Usa il test runner integrato di Node (`node:test`). Server: stanze, password, limite tentativi, riconnessione, viste filtrate, validazione delle azioni, modalità di prova, partite complete giocate tramite server e una prova end-to-end con WebSocket veri. Motore: test mirati per ogni regola, più 500 partite casuali complete che verificano invarianti (17 carte, viste senza segreti, ogni partita termina, tutte le condizioni di vittoria raggiungibili).
+
+
+### Simboli dei giocatori
+
+Ogni giocatore ha un sigillo (12 simboli originali, `public/js/emblems.js`; colori in `themes.css` come `--seal-*`). Assegnato in automatico, si cambia in sala d'attesa con il messaggio `setEmblem {emblem}` (uno diverso per giocatore). Compare in `room.players[].emblem`.

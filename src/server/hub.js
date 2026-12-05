@@ -16,7 +16,7 @@ import {
   getPlayerView,
   getPublicView,
 } from '../engine/index.js';
-import { ProtocolError, cleanAction, cleanCode, cleanName, cleanPassword, cleanPlayerId, cleanToken } from './protocol.js';
+import { EMBLEMS, ProtocolError, cleanAction, cleanCode, cleanEmblem, cleanName, cleanPassword, cleanPlayerId, cleanToken } from './protocol.js';
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // niente I e O, si confondono
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -152,6 +152,8 @@ export class Hub {
         return this.#leave(room, player);
       case 'kick':
         return this.#kick(room, player, msg);
+      case 'setEmblem':
+        return this.#setEmblem(room, player, msg);
       case 'startGame':
         return this.#startGame(room, player);
       case 'returnToLobby':
@@ -273,11 +275,20 @@ export class Hub {
     this.#send(conn, this.tableViewFor(room));
   }
 
+  /** Sceglie il proprio simbolo (uno diverso per ogni giocatore). */
+  #setEmblem(room, player, msg) {
+    const emblem = cleanEmblem(msg.emblem);
+    if (room.players.some((p) => p.id !== player.id && p.emblem === emblem)) fail('emblem_taken', 'simbolo già scelto da un altro giocatore');
+    player.emblem = emblem;
+    this.#broadcast(room);
+  }
+
   #addPlayer(room, name) {
     let id;
     do id = randomString(ID_CHARS, 8);
     while (room.players.some((p) => p.id === id));
-    const player = { id, name, token: randomBytes(24).toString('hex'), conn: null };
+    const emblem = EMBLEMS.find((e) => !room.players.some((p) => p.emblem === e)) ?? EMBLEMS[0];
+    const player = { id, name, emblem, token: randomBytes(24).toString('hex'), conn: null };
     room.players.push(player);
     return player;
   }
@@ -446,6 +457,7 @@ export class Hub {
       players: room.players.map((p) => ({
         id: p.id,
         name: p.name,
+        emblem: p.emblem,
         connected: Boolean(p.conn),
         isHost: p.id === room.hostId,
       })),

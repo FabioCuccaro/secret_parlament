@@ -69,6 +69,8 @@ const ERRORS = {
   create_forbidden: 'Password per creare stanze errata.',
   too_many_rooms: 'Troppe stanze aperte, riprova più tardi.',
   game_in_progress: 'La partita è già iniziata.',
+  invalid_emblem: 'Simbolo non valido.',
+  emblem_taken: 'Quel simbolo è già stato scelto da un altro giocatore.',
   name_taken: 'Questo nome è già usato da un giocatore connesso.',
   room_full: 'La stanza è piena (massimo 10).',
   not_in_room: 'Non sei in una stanza.',

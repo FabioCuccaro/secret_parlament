@@ -16,6 +16,8 @@ const fail = (code, message) => {
 };
 
 export const NAME_MAX = 20;
+/** Simboli disponibili ai giocatori (il disegno sta nel client). */
+export const EMBLEMS = Object.freeze(['gufo', 'volpe', 'torre', 'stella', 'chiave', 'bilancia', 'luna', 'fiamma', 'ancora', 'cilindro', 'occhio', 'penna']);
 export const PASSWORD_MIN = 3;
 export const PASSWORD_MAX = 64;
 const CODE_RE = /^[A-Z]{4}$/;
@@ -61,6 +63,11 @@ export function cleanCode(code) {
 export function cleanToken(token) {
   if (typeof token !== 'string' || !TOKEN_RE.test(token)) fail('invalid_session', 'sessione non valida');
   return token;
+}
+
+export function cleanEmblem(e) {
+  if (typeof e !== 'string' || !EMBLEMS.includes(e)) fail('invalid_emblem', 'simbolo non valido');
+  return e;
 }
 
 export function cleanPlayerId(id) {
