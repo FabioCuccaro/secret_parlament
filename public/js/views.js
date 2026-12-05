@@ -2,7 +2,8 @@
 // cronologia. Funzioni pure che restituiscono HTML (i dati sono sempre escapati).
 
 import { escapeHtml as esc } from '../client.js';
-import { POWER_NAME, POWER_SHORT, ROLE_NAME, PARTY_NAME, logText, visibleLog } from './i18n.js';
+import { PLAYER_RULE, POWER_NAME, POWER_SHORT, POWER_TEXT, ROLE_NAME, PARTY_NAME, logText, visibleLog } from './i18n.js';
+import { ROUND_END, STEPS, stepIndex, whoActs } from './turn.js';
 import { icon, roleIcon } from './icons.js';
 
 export { esc };
@@ -23,9 +24,9 @@ export function policyTile(policy, size = 'md') {
 export function policyCard(policy, { index, selected, action } = {}) {
   const label = policy === 'liberal' ? 'Liberale' : 'Fascista';
   return `<button type="button" class="pcard pcard-${policy} ${selected ? 'is-selected' : ''}" data-act="${action}" data-i="${index}" aria-pressed="${selected ? 'true' : 'false'}">
-    <span class="pcard-shape">${roleIcon(policy, 34)}</span>
-    <span class="pcard-label">${label}</span>
-    <span class="pcard-sub">${label === 'Liberale' ? 'Legge liberale' : 'Legge fascista'}</span>
+    <span class="pcard-shape">${roleIcon(policy, 44)}</span>
+    <span class="pcard-bottom"><span class="pcard-label">${label}</span>
+    <span class="pcard-sub">${label === 'Liberale' ? 'Legge liberale' : 'Legge fascista'}</span></span>
     ${selected ? `<span class="pcard-mark">${icon.check(16)}</span>` : ''}
   </button>`;
 }
@@ -111,8 +112,8 @@ export function playersHtml(game, room, { youId = null, table = false } = {}) {
   const ev = lastVotes(game);
   const rows = game.players.map((p) => {
     const badges = [];
-    if (p.isPresident) badges.push('<span class="badge badge-strong">Presidente</span>');
-    if (p.isChancellor) badges.push('<span class="badge badge-strong">Cancelliere</span>');
+    if (p.isPresident) badges.push('<span class="badge badge-strong badge-pres">Presidente</span>');
+    if (p.isChancellor) badges.push('<span class="badge badge-strong badge-canc">Cancelliere</span>');
     if (p.isNominee) badges.push('<span class="badge">Candidato</span>');
     if (!p.alive) badges.push(`<span class="badge badge-dead">${icon.skull(12)} giustiziato</span>`);
     else if (p.termLimited && game.phase === 'nomination') badges.push('<span class="badge badge-muted">non eleggibile</span>');
@@ -175,3 +176,110 @@ export function publicStatus(game, room) {
 }
 
 export { PARTY_NAME };
+
+/**
+ * "Il turno in breve": i 4 passi con quello attuale evidenziato, chi deve agire
+ * ora e, a richiesta, la spiegazione completa. Uguale per telefono e tavolo.
+ */
+export function turnStrip(game, room, { youId = null, open = false } = {}) {
+  const idx = stepIndex(game.phase);
+  if (idx < 0) return '';
+  const nameOf = makeNameOf(room);
+  const act = whoActs(game);
+  const you = youId && act.ids.includes(youId);
+  let who;
+  if (game.phase === 'election') {
+    who = you ? 'Devi votare tu.' : act.ids.length ? `Mancano: ${act.ids.map((id) => esc(nameOf(id))).join(', ')}.` : 'Hanno votato tutti.';
+  } else {
+    const n = act.ids.map((id) => esc(nameOf(id))).join(', ');
+    who = you ? `Tocca a te: ${act.text}.` : `Ora ${act.role ? `il ${act.role} ` : ''}<b>${n}</b> ${act.text}.`;
+  }
+  const chips = STEPS.map(
+    (st, i) => `<li class="step ${i === idx ? 'is-now' : ''} ${i < idx ? 'is-done' : ''}" ${i === idx ? 'aria-current="step"' : ''}><span class="step-n">${i + 1}</span><span>${st.label}</span></li>`,
+  ).join('');
+  const help = STEPS.map((st, i) => `<li><b>${i + 1}. ${st.label}</b> (${st.who}): ${st.text}</li>`).join('');
+  return `<section class="card turn" aria-label="Il turno in breve">
+    <div class="card-head"><span class="label">Il turno in breve</span><span class="label">Turno ${game.round}</span></div>
+    <ol class="steps">${chips}</ol>
+    <p class="turn-who ${you ? 'is-you' : ''}">${who}</p>
+    <details ${open ? 'open' : ''}><summary class="small">Come funziona il turno</summary>
+      <ol class="help">${help}</ol>
+      <p class="small">${ROUND_END}</p>
+    </details>
+  </section>`;
+}
+
+/* ------------------------------------------------- plancia da tavolo (D4) */
+
+/** Foglio "articolo" di una legge promulgata. */
+function articleHtml(policy, n) {
+  const word = policy === 'liberal' ? 'Liberale' : 'Fascista';
+  return `<div class="art art-${policy}" style="--tilt:${n % 2 ? -1.6 : 1.3}deg">
+    <span class="art-top"><span>Articolo ${n}</span><span>G.U.</span></span>
+    <span class="art-shape">${roleIcon(policy, 40)}</span>
+    <span class="art-word">${word}</span>
+  </div>`;
+}
+
+function spaceHtml(kind, inner, extra = '') {
+  return `<div class="space space-${kind} ${extra}">${inner}</div>`;
+}
+
+/** Le due plance (liberale e fascista) con leggi, poteri e tracciato dei governi falliti. */
+export function tableBoardsHtml(game) {
+  const lib = game.policies.liberal;
+  const fas = game.policies.fascist;
+  const libSpaces = [];
+  for (let i = 0; i < 5; i++) {
+    if (i < lib) libSpaces.push(articleHtml('liberal', i + 1));
+    else if (i === 4) libSpaces.push(spaceHtml('end', `${icon.flag(28)}<b>Vittoria</b><span>5ª legge liberale: vincono i Liberali</span>`));
+    else libSpaces.push(spaceHtml('empty', ''));
+  }
+  const holes = ['Inizio', '1°', '2°', '3°']
+    .map((label, i) => `<div class="hole-wrap"><span class="hole ${i === game.electionTracker ? 'has-pawn' : ''}">${i === game.electionTracker ? '<span class="pawn"></span>' : ''}</span><span class="hole-label">${label}</span></div>`)
+    .join('<span class="hole-arrow" aria-hidden="true">›</span>');
+
+  const fasSpaces = [];
+  for (let i = 0; i < 6; i++) {
+    if (i < fas) {
+      fasSpaces.push(articleHtml('fascist', i + 1));
+      continue;
+    }
+    if (i === 5) {
+      fasSpaces.push(spaceHtml('end', `${icon.hitler(28)}<b>Vittoria</b><span>6ª legge fascista: vincono i Fascisti</span>`));
+      continue;
+    }
+    const power = game.fascistTrack[i];
+    const text = power ? `${POWER_TEXT[power]}${i === 4 ? '. Veto sbloccato' : ''}` : 'Nessun potere';
+    fasSpaces.push(spaceHtml(power ? 'power' : 'plain', `${power ? icon[power](28) : ''}<b>${power ? POWER_NAME[power] : ''}</b><span>${text}</span>`));
+  }
+  const title = (kind, word) => `<div class="plancia-title">${icon[kind](22)}<span class="plaque">${word}</span>${icon[kind](22)}</div>`;
+  return `<div class="plance">
+    <section class="plancia plancia-lib" aria-label="Plancia liberale">
+      ${title('liberal', 'Liberali')}
+      <div class="spaces">${libSpaces.join('')}</div>
+      <div class="tracker" role="img" aria-label="Governi falliti: ${game.electionTracker} su 3">
+        <span class="label">Governi<br>falliti</span>${holes}<span class="tracker-note">Al terzo si ha il caos: si promulga la prima carta del mazzo.</span>
+      </div>
+    </section>
+    <section class="plancia plancia-fas" aria-label="Plancia fascista">
+      ${title('fascist', 'Fascisti')}
+      <div class="spaces">${fasSpaces.join('')}
+        <div class="zone ${game.hitlerZone ? 'is-on' : ''}">${icon.hitler(14)}<span>Zona Hitler: se Hitler è eletto Cancelliere vincono i Fascisti${game.hitlerZone ? ' (attiva!)' : ''}</span></div>
+      </div>
+      <p class="label plancia-rule">${PLAYER_RULE[game.playerCount] ?? ''}</p>
+    </section>
+  </div>`;
+}
+
+/** Pila di carte (mazzo o scarti) con dorso a strisce diagonali. */
+export function pileHtml(label, n, sub) {
+  return `<div class="pile-wrap"><div class="pile"><span class="pile-top"><b>${label}</b><span class="pile-n">${n}</span><span class="label">carte</span></span></div><span class="label">${sub}</span></div>`;
+}
+
+/** Scheda di voto in miniatura: coperta, vuota (non ha ancora votato) o scoperta. */
+export function miniBallot(state, vote) {
+  if (state === 'open') return '<span class="mb mb-wait">deve<br>votare</span>';
+  if (state === 'hidden') return '<span class="mb mb-back" aria-label="ha votato">?</span>';
+  return vote ? `<span class="mb mb-ja">${icon.check(14)}Ja!</span>` : `<span class="mb mb-nein">${icon.close(14)}Nein</span>`;
+}

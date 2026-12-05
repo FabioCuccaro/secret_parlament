@@ -2,7 +2,7 @@
 // vista pubblica (nessun ruolo, nessuna carta in mano) finché la partita non finisce.
 
 import { connect, savedSession } from '../client.js';
-import { ATTRIBUTION, boardHtml, esc, initial, lastVotes, logHtml, makeNameOf, publicStatus, voteChip } from './views.js';
+import { ATTRIBUTION, esc, initial, lastVotes, logHtml, makeNameOf, miniBallot, pileHtml, publicStatus, tableBoardsHtml, turnStrip } from './views.js';
 import { ROLE_NAME, WIN_REASON, errorText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
 import { applyTheme, themeSwitcher } from './theme.js';
@@ -137,20 +137,29 @@ function seats() {
   const ev = lastVotes(game);
   return `<div class="seats">${game.players
     .map((p) => {
+      const plate = p.isPresident
+        ? '<span class="plate plate-pres">Presidente</span>'
+        : p.isChancellor
+          ? '<span class="plate plate-canc">Cancelliere</span>'
+          : p.isNominee
+            ? '<span class="plate plate-nom">Candidato</span>'
+            : '<span class="plate plate-none"></span>';
       const tags = [];
-      if (p.isPresident) tags.push('<span class="badge badge-strong">Presidente</span>');
-      if (p.isChancellor) tags.push('<span class="badge badge-strong">Cancelliere</span>');
-      if (p.isNominee) tags.push('<span class="badge">Candidato</span>');
       if (!p.alive) tags.push(`<span class="badge badge-dead">${icon.skull(12)} giustiziato</span>`);
       else if (p.termLimited && game.phase === 'nomination') tags.push('<span class="badge badge-muted">non eleggibile</span>');
       if (p.investigated && !p.role) tags.push('<span class="badge badge-muted">indagato</span>');
       if (p.role) tags.push(`<span class="tag tag-${p.role === 'liberal' ? 'liberal' : 'fascist'}">${roleIcon(p.role, 13)} ${ROLE_NAME[p.role]}</span>`);
       if (connected.get(p.id) === false && p.alive && !room.debug) tags.push('<span class="badge badge-muted">offline</span>');
-      const voting = game.phase === 'election' && p.alive ? `<span class="voted ${p.hasVoted ? 'is-on' : ''}">${p.hasVoted ? 'ha votato' : '…'}</span>` : '';
-      const vote = ev && p.alive ? voteChip(ev.votes[p.id]) : '';
-      return `<div class="seat ${p.alive ? '' : 'is-dead'} ${p.isPresident || p.isChancellor ? 'is-gov' : ''}">
-        <span class="av av-lg">${initial(nameOf(p.id))}</span><b class="pl-name">${esc(nameOf(p.id))}</b>
-        <span class="badges">${tags.join('')}</span>${voting}${vote}</div>`;
+      let ballot = '';
+      if (p.alive) {
+        if (game.phase === 'election') ballot = miniBallot(p.hasVoted ? 'hidden' : 'open');
+        else if (ev) ballot = miniBallot('open-result', ev.votes[p.id]);
+      }
+      return `<div class="seat-wrap ${p.alive ? '' : 'is-dead'}">${plate}
+        <div class="seat ${p.isPresident || p.isChancellor ? 'is-gov' : ''}">
+          <div class="seat-id"><span class="av av-lg">${initial(nameOf(p.id))}</span><b class="pl-name">${esc(nameOf(p.id))}</b><span class="badges">${tags.join('')}</span></div>
+          ${ballot}
+        </div></div>`;
     })
     .join('')}</div>`;
 }
@@ -180,11 +189,13 @@ function gameView() {
     ${header()}
     <section class="t-grid">
       <div class="t-main">
-        ${boardHtml(game, { big: true })}
+        ${tableBoardsHtml(game)}
         ${seats()}
       </div>
       <aside class="t-side">
+        <div class="piles">${pileHtml('Mazzo', game.deckCount, 'Pesca 3')}${pileHtml('Scarti', game.discardCount, 'Scartate')}</div>
         ${nowPanel()}
+        ${turnStrip(game, room)}
         <div class="card t-log"><div class="label">Cronologia</div>${logHtml(game, room, { limit: 30 })}</div>
         <p class="small">Vista pubblica: nessun ruolo e nessuna carta in mano.</p>
         ${themeSwitcher()}

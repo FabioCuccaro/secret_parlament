@@ -3,7 +3,7 @@
 // (carta o giocatore selezionati, voto dato, ruolo già visto).
 
 import { connect, savedSession, pickRandomMove } from '../client.js';
-import { ATTRIBUTION, boardHtml, esc, initial, lastVotes, logHtml, makeNameOf, playersHtml, policyCard, publicStatus } from './views.js';
+import { ATTRIBUTION, boardHtml, esc, initial, lastVotes, logHtml, makeNameOf, playersHtml, policyCard, publicStatus, turnStrip } from './views.js';
 import { GOAL, PARTY_NAME, POWER_HELP, POWER_NAME, ROLE_NAME, WIN_REASON, errorText, knowledgeText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
 import { applyTheme, themeSwitcher } from './theme.js';
@@ -29,6 +29,7 @@ const ui = {
   seenKnowledge: 0, // quante informazioni private sono già state mostrate
   knowGame: null,
   autoBots: false,
+  helpOpen: false,
 };
 
 applyTheme();
@@ -271,6 +272,14 @@ $app.addEventListener('click', (ev) => {
     h(el);
   }
 });
+// Ricorda se la spiegazione del turno è aperta (il ridisegno la richiuderebbe).
+$app.addEventListener(
+  'toggle',
+  (ev) => {
+    if (ev.target.matches?.('.turn details')) ui.helpOpen = ev.target.open;
+  },
+  true,
+);
 $app.addEventListener('submit', (ev) => {
   ev.preventDefault();
   const h = handlers[ev.target.dataset.submit];
@@ -569,6 +578,7 @@ function gameScreen() {
     <section class="stack">
       ${me && !me.alive && game.phase !== 'game_over' ? `<div class="notice notice-dead">${icon.skull(18)} <p>Sei stato giustiziato: non puoi più votare né parlare del tuo ruolo. Puoi seguire la partita.</p></div>` : ''}
       ${phasePanel()}
+      ${turnStrip(game, room, { youId: state.you.id, open: ui.helpOpen })}
       ${boardHtml(game)}
       ${
         game.phase === 'game_over'
@@ -654,8 +664,8 @@ function phasePanel() {
         ${
           a
             ? `<div class="votes">
-          <button type="button" class="ballot ${mine === true ? 'is-selected' : ''}" data-act="vote" data-v="ja" aria-pressed="${mine === true}"><span class="ballot-word">Ja!</span><span class="small">Sì${mine === true ? ' · scelto' : ''}</span></button>
-          <button type="button" class="ballot ${mine === false ? 'is-selected' : ''}" data-act="vote" data-v="nein" aria-pressed="${mine === false}"><span class="ballot-word">Nein</span><span class="small">No${mine === false ? ' · scelto' : ''}</span></button>
+          <button type="button" class="ballot ballot-ja ${mine === true ? 'is-selected' : ''}" data-act="vote" data-v="ja" aria-pressed="${mine === true}">${icon.check(28)}<span class="ballot-word">Ja!</span><span class="small">Sì${mine === true ? ' · scelto' : ''}</span></button>
+          <button type="button" class="ballot ballot-nein ${mine === false ? 'is-selected' : ''}" data-act="vote" data-v="nein" aria-pressed="${mine === false}">${icon.close(28)}<span class="ballot-word">Nein</span><span class="small">No${mine === false ? ' · scelto' : ''}</span></button>
         </div>`
             : ''
         }
