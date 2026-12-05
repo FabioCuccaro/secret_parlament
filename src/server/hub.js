@@ -1,0 +1,436 @@
+// Gestione delle stanze, indipendente dal trasporto. Ogni "connessione" è un
+// oggetto con `send(obj)` e `close(code, reason)` e un campo `ip`: in
+// produzione è un WebSocket, nei test un oggetto finto.
+//
+// Lo stato di gioco completo (con ruoli e mazzo) non esce mai da qui: ai
+// client si inviano solo getPlayerView() e i dati pubblici della stanza.
+
+import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  PHASE,
+  RuleError,
+  applyAction,
+  createGame,
+  getPlayerView,
+} from '../engine/index.js';
+import { ProtocolError, cleanAction, cleanCode, cleanName, cleanPassword, cleanPlayerId, cleanToken } from './protocol.js';
+
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // niente I e O, si confondono
+const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+export const STATUS = Object.freeze({ LOBBY: 'lobby', PLAYING: 'playing', FINISHED: 'finished' });
+
+// Limite ai tentativi falliti (password o codice sbagliati) per indirizzo IP.
+export const FAIL_LIMIT = 10;
+export const FAIL_WINDOW_MS = 10 * 60_000;
+
+class HubError extends Error {
+  constructor(code, message) {
+    super(message ?? code);
+    this.code = code;
+  }
+}
+const fail = (code, message) => {
+  throw new HubError(code, message);
+};
+
+function randomString(chars, len) {
+  let s = '';
+  for (let i = 0; i < len; i++) s += chars[randomInt(chars.length)];
+  return s;
+}
+
+function hashPassword(password, salt = randomBytes(16)) {
+  return { salt, hash: scryptSync(password, salt, 32) };
+}
+
+function checkPassword(password, { salt, hash }) {
+  return timingSafeEqual(scryptSync(password, salt, 32), hash);
+}
+
+function sameText(a, b) {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
+}
+
+export class Hub {
+  /**
+   * @param {object} [opts]
+   * @param {number} [opts.maxRooms]
+   * @param {number} [opts.roomIdleMs]
+   * @param {string} [opts.createPassword] se impostata, serve per creare stanze
+   * @param {() => number} [opts.now]
+   * @param {() => number} [opts.seed] seme delle partite (per test riproducibili)
+   * @param {boolean} [opts.debug] modalità di prova: una persona può controllare tutti i posti
+   */
+  constructor({ maxRooms = 50, roomIdleMs = 12 * 3_600_000, createPassword = '', now = Date.now, seed, debug = false } = {}) {
+    this.debug = debug;
+    this.rooms = new Map(); // codice -> stanza
+    this.maxRooms = maxRooms;
+    this.roomIdleMs = roomIdleMs;
+    this.createPassword = createPassword;
+    this.now = now;
+    this.seed = seed ?? (() => randomInt(2 ** 31));
+    this.failures = new Map(); // ip -> [timestamp]
+  }
+
+  // ---------------------------------------------------------------- ingresso
+
+  /** Gestisce un messaggio già decodificato. Non lancia mai: gli errori vanno al client. */
+  handle(conn, msg) {
+    try {
+      this.#dispatch(conn, msg);
+    } catch (err) {
+      if (err instanceof HubError || err instanceof ProtocolError || err instanceof RuleError) {
+        this.#send(conn, { type: 'error', code: err.code, message: err.message, ...(msg?.ref ? { ref: msg.ref } : {}) });
+      } else {
+        console.error('errore interno', err);
+        this.#send(conn, { type: 'error', code: 'internal_error', message: 'errore interno del server' });
+      }
+    }
+  }
+
+  /** Il client si è disconnesso: il posto resta, il giocatore risulta offline. */
+  disconnect(conn) {
+    const session = conn.session;
+    if (!session) return;
+    conn.session = null;
+    const room = this.rooms.get(session.code);
+    const player = room?.players.find((p) => p.id === session.playerId);
+    if (!player || player.conn !== conn) return;
+    player.conn = null;
+    room.lastActivity = this.now();
+    this.#broadcast(room);
+  }
+
+  /** Elimina le stanze senza nessuno connesso da troppo tempo. */
+  sweep() {
+    const now = this.now();
+    for (const [code, room] of this.rooms) {
+      const anyoneOnline = room.players.some((p) => p.conn);
+      if (!anyoneOnline && now - room.lastActivity > this.roomIdleMs) this.rooms.delete(code);
+    }
+    for (const [ip, times] of this.failures) {
+      const recent = times.filter((t) => now - t < FAIL_WINDOW_MS);
+      if (recent.length) this.failures.set(ip, recent);
+      else this.failures.delete(ip);
+    }
+  }
+
+  #dispatch(conn, msg) {
+    switch (msg.type) {
+      case 'createRoom':
+        return this.#createRoom(conn, msg);
+      case 'joinRoom':
+        return this.#joinRoom(conn, msg);
+      case 'resume':
+        return this.#resume(conn, msg);
+      case 'ping':
+        return this.#send(conn, { type: 'pong' });
+    }
+    const { room, player } = this.#current(conn);
+    room.lastActivity = this.now();
+    switch (msg.type) {
+      case 'leave':
+        return this.#leave(room, player);
+      case 'kick':
+        return this.#kick(room, player, msg);
+      case 'startGame':
+        return this.#startGame(room, player);
+      case 'returnToLobby':
+        return this.#returnToLobby(room, player);
+      case 'action':
+        return this.#action(room, player, msg);
+      case 'debugAddPlayers':
+        return this.#debugAddPlayers(room, player, msg);
+      case 'debugAs':
+        return this.#debugAs(room, player, msg);
+      default:
+        fail('unknown_message', 'messaggio sconosciuto');
+    }
+  }
+
+  // ------------------------------------------------------------ stanze e posti
+
+  #createRoom(conn, msg) {
+    this.#checkRateLimit(conn);
+    if (this.createPassword && !(typeof msg.createPassword === 'string' && sameText(msg.createPassword, this.createPassword))) {
+      this.#recordFailure(conn);
+      fail('create_forbidden', 'password per creare stanze errata');
+    }
+    const name = cleanName(msg.name);
+    const password = cleanPassword(msg.password);
+    this.sweep();
+    if (this.rooms.size >= this.maxRooms) fail('too_many_rooms', 'troppe stanze aperte, riprova più tardi');
+    let code;
+    do code = randomString(CODE_LETTERS, 4);
+    while (this.rooms.has(code));
+    const room = {
+      code,
+      password: hashPassword(password),
+      players: [],
+      hostId: null,
+      status: STATUS.LOBBY,
+      game: null,
+      gameNumber: 0,
+      debug: this.debug && msg.debug === true,
+      lastActivity: this.now(),
+    };
+    this.rooms.set(code, room);
+    const player = this.#addPlayer(room, name);
+    room.hostId = player.id;
+    this.#attach(conn, room, player);
+  }
+
+  #joinRoom(conn, msg) {
+    this.#checkRateLimit(conn);
+    const code = cleanCode(msg.code);
+    const password = typeof msg.password === 'string' ? msg.password : '';
+    const room = this.rooms.get(code);
+    // Stesso errore per codice inesistente e password sbagliata.
+    if (!room || password.length > 200 || !checkPassword(password, room.password)) {
+      this.#recordFailure(conn);
+      fail('wrong_credentials', 'codice stanza o password errati');
+    }
+    const name = cleanName(msg.name);
+    const sameName = room.players.find((p) => p.name.toLocaleLowerCase('it') === name.toLocaleLowerCase('it'));
+
+    if (room.status !== STATUS.LOBBY) {
+      // A partita iniziata si può solo riprendere un posto rimasto vuoto con lo
+      // stesso nome (per chi ha perso la sessione, es. browser in incognito).
+      if (!sameName || !room.game?.players.some((p) => p.id === sameName.id)) {
+        fail('game_in_progress', 'la partita è già iniziata');
+      }
+      if (sameName.conn) fail('name_taken', 'questo giocatore è già connesso');
+      sameName.token = randomBytes(24).toString('hex'); // la vecchia sessione non vale più
+      return this.#attach(conn, room, sameName);
+    }
+
+    if (sameName) {
+      if (sameName.conn) fail('name_taken', 'nome già usato in questa stanza');
+      sameName.token = randomBytes(24).toString('hex');
+      return this.#attach(conn, room, sameName);
+    }
+    if (room.players.length >= MAX_PLAYERS) fail('room_full', `la stanza è piena (massimo ${MAX_PLAYERS})`);
+    const player = this.#addPlayer(room, name);
+    this.#attach(conn, room, player);
+  }
+
+  #resume(conn, msg) {
+    const code = cleanCode(msg.code);
+    const token = cleanToken(msg.token);
+    const room = this.rooms.get(code);
+    const player = room?.players.find((p) => sameText(p.token, token));
+    if (!player) fail('invalid_session', 'sessione scaduta, rientra con codice e password');
+    this.#attach(conn, room, player);
+  }
+
+  #addPlayer(room, name) {
+    let id;
+    do id = randomString(ID_CHARS, 8);
+    while (room.players.some((p) => p.id === id));
+    const player = { id, name, token: randomBytes(24).toString('hex'), conn: null };
+    room.players.push(player);
+    return player;
+  }
+
+  /** Collega la connessione al posto. Una connessione precedente dello stesso giocatore viene chiusa. */
+  #attach(conn, room, player) {
+    if (conn.session) this.disconnect(conn);
+    const old = player.conn;
+    if (old && old !== conn) {
+      old.session = null;
+      this.#send(old, { type: 'replaced' });
+      old.close?.(4001, 'replaced');
+    }
+    player.conn = conn;
+    conn.session = { code: room.code, playerId: player.id };
+    room.lastActivity = this.now();
+    this.#send(conn, { type: 'joined', code: room.code, token: player.token, playerId: player.id });
+    this.#broadcast(room);
+  }
+
+  #current(conn) {
+    const s = conn.session;
+    const room = s && this.rooms.get(s.code);
+    const player = room?.players.find((p) => p.id === s.playerId);
+    if (!player || player.conn !== conn) fail('not_in_room', 'non sei in una stanza');
+    return { room, player };
+  }
+
+  #requireHost(room, player) {
+    if (room.hostId !== player.id) fail('not_host', "solo l'host può farlo");
+  }
+
+  #leave(room, player) {
+    const conn = player.conn;
+    conn.session = null;
+    player.conn = null;
+    if (room.status === STATUS.LOBBY) {
+      this.#removePlayer(room, player);
+    }
+    // A partita in corso il posto resta (ci si può riconnettere col token).
+    this.#send(conn, { type: 'left' });
+    this.#broadcast(room);
+  }
+
+  #kick(room, player, msg) {
+    this.#requireHost(room, player);
+    if (room.status !== STATUS.LOBBY) fail('game_in_progress', 'non si può espellere durante la partita');
+    const targetId = cleanPlayerId(msg.playerId);
+    const target = room.players.find((p) => p.id === targetId);
+    if (!target) fail('invalid_target', 'giocatore non trovato');
+    if (target === player) fail('invalid_target', 'non puoi espellere te stesso');
+    const conn = target.conn;
+    this.#removePlayer(room, target);
+    if (conn) {
+      conn.session = null;
+      this.#send(conn, { type: 'kicked' });
+    }
+    this.#broadcast(room);
+  }
+
+  #removePlayer(room, player) {
+    room.players = room.players.filter((p) => p !== player);
+    player.token = '';
+    if (room.players.length === 0) {
+      this.rooms.delete(room.code);
+      return;
+    }
+    if (room.hostId === player.id) {
+      room.hostId = (room.players.find((p) => p.conn) ?? room.players[0]).id;
+    }
+  }
+
+  // ------------------------------------------------------------------ partita
+
+  #startGame(room, player) {
+    this.#requireHost(room, player);
+    if (room.status === STATUS.PLAYING) fail('game_in_progress', 'la partita è già iniziata');
+    const n = room.players.length;
+    if (n < MIN_PLAYERS || n > MAX_PLAYERS) {
+      fail('invalid_player_count', `servono da ${MIN_PLAYERS} a ${MAX_PLAYERS} giocatori (ora ${n})`);
+    }
+    room.game = createGame({ playerIds: room.players.map((p) => p.id), seed: this.seed() });
+    room.status = STATUS.PLAYING;
+    room.gameNumber += 1;
+    this.#broadcast(room);
+  }
+
+  #returnToLobby(room, player) {
+    this.#requireHost(room, player);
+    if (room.status !== STATUS.FINISHED) fail('game_in_progress', 'la partita non è finita');
+    room.status = STATUS.LOBBY;
+    room.game = null;
+    this.#broadcast(room);
+  }
+
+  #action(room, player, msg) {
+    if (room.status !== STATUS.PLAYING || !room.game) fail('no_game', 'nessuna partita in corso');
+    if (!room.game.players.some((p) => p.id === player.id)) fail('not_playing', 'non partecipi a questa partita');
+    const action = cleanAction(msg.action, player.id);
+    this.#apply(room, action);
+  }
+
+  #apply(room, action) {
+    room.game = applyAction(room.game, action); // lancia RuleError se non valida
+    if (room.game.phase === PHASE.GAME_OVER) room.status = STATUS.FINISHED;
+    this.#broadcast(room);
+  }
+
+  // ------------------------------------------------- modalità di prova (debug)
+  // Attiva solo con DEBUG_MODE=1 sul server e solo nelle stanze create con
+  // debug: true. L'host può aggiungere posti senza telefono e agire per chiunque,
+  // e riceve le viste di tutti i giocatori (che quindi non sono più segrete).
+
+  #requireDebugHost(room, player) {
+    if (!room.debug) fail('debug_disabled', 'modalità di prova non attiva');
+    this.#requireHost(room, player);
+  }
+
+  #debugAddPlayers(room, player, msg) {
+    this.#requireDebugHost(room, player);
+    if (room.status !== STATUS.LOBBY) fail('game_in_progress', 'la partita è già iniziata');
+    const count = Number.isInteger(msg.count) ? Math.min(Math.max(msg.count, 1), MAX_PLAYERS) : 1;
+    let n = 1;
+    for (let i = 0; i < count && room.players.length < MAX_PLAYERS; i++) {
+      while (room.players.some((p) => p.name === `Prova ${n}`)) n++;
+      this.#addPlayer(room, `Prova ${n}`);
+    }
+    this.#broadcast(room);
+  }
+
+  #debugAs(room, player, msg) {
+    this.#requireDebugHost(room, player);
+    if (room.status !== STATUS.PLAYING || !room.game) fail('no_game', 'nessuna partita in corso');
+    const targetId = cleanPlayerId(msg.playerId);
+    if (!room.game.players.some((p) => p.id === targetId)) fail('invalid_target', 'giocatore non trovato');
+    this.#apply(room, cleanAction(msg.action, targetId));
+  }
+
+  debugViewFor(room) {
+    return {
+      type: 'debugState',
+      views: Object.fromEntries(room.players.map((p) => [p.id, this.viewFor(room, p)])),
+    };
+  }
+
+  // ------------------------------------------------------------------- invio
+
+  /** Ciò che un giocatore vede della stanza: dati pubblici + la sua vista di gioco. */
+  viewFor(room, player) {
+    return {
+      type: 'state',
+      room: {
+        code: room.code,
+        debug: room.debug,
+        status: room.status,
+        hostId: room.hostId,
+        gameNumber: room.gameNumber,
+        minPlayers: MIN_PLAYERS,
+        maxPlayers: MAX_PLAYERS,
+        players: room.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          connected: Boolean(p.conn),
+          isHost: p.id === room.hostId,
+        })),
+      },
+      you: { id: player.id, name: player.name, isHost: player.id === room.hostId },
+      game: room.game && room.game.players.some((p) => p.id === player.id) ? getPlayerView(room.game, player.id) : null,
+    };
+  }
+
+  #broadcast(room) {
+    if (!this.rooms.has(room.code)) return;
+    for (const p of room.players) if (p.conn) this.#send(p.conn, this.viewFor(room, p));
+    const host = room.players.find((p) => p.id === room.hostId);
+    if (room.debug && host?.conn) this.#send(host.conn, this.debugViewFor(room));
+  }
+
+  #send(conn, obj) {
+    try {
+      conn.send(obj);
+    } catch (err) {
+      console.error('invio fallito', err);
+    }
+  }
+
+  // ------------------------------------------------------- limite tentativi
+
+  #checkRateLimit(conn) {
+    const now = this.now();
+    const recent = (this.failures.get(conn.ip ?? '') ?? []).filter((t) => now - t < FAIL_WINDOW_MS);
+    if (recent.length >= FAIL_LIMIT) fail('too_many_attempts', 'troppi tentativi, riprova tra qualche minuto');
+  }
+
+  #recordFailure(conn) {
+    const key = conn.ip ?? '';
+    const list = this.failures.get(key) ?? [];
+    list.push(this.now());
+    this.failures.set(key, list);
+  }
+}

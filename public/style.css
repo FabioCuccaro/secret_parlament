@@ -1,0 +1,22 @@
+/* Stile minimo delle pagine di prova (l'interfaccia vera arriva al passo 3). */
+* { box-sizing: border-box; }
+body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #f4f1ea; color: #222; }
+h1 { font-size: 1.3rem; margin: 0 0 8px; }
+h2 { font-size: 1.05rem; margin: 12px 0 6px; }
+fieldset { border: 1px solid #bbb; border-radius: 8px; margin: 0 0 12px; }
+label { display: block; margin: 6px 0; }
+input { font-size: 1rem; padding: 6px; width: 100%; max-width: 320px; }
+button { font-size: 1rem; padding: 8px 12px; margin: 3px; border-radius: 6px; border: 1px solid #666; background: #fff; }
+button.primary { background: #2c4f7c; color: #fff; border-color: #2c4f7c; }
+.status { font-size: 0.85rem; color: #666; }
+.error { color: #a40000; min-height: 1.2em; }
+.muted { color: #777; }
+.off { opacity: 0.5; }
+pre { background: #fff; padding: 8px; border-radius: 6px; overflow: auto; font-size: 0.75rem; max-height: 40vh; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.card { background: #fff; border-radius: 8px; padding: 8px; border: 2px solid transparent; }
+.card.turn { border-color: #d08a00; }
+.card.dead { opacity: 0.55; }
+.role-liberal { color: #1c5d99; font-weight: bold; }
+.role-fascist, .role-hitler { color: #a40000; font-weight: bold; }
+.log { font-size: 0.75rem; max-height: 30vh; overflow: auto; background: #fff; padding: 6px; border-radius: 6px; }

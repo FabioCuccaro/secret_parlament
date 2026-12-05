@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Parlament – modalità di prova</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>Modalità di prova <span class="muted">– controlli tutti i giocatori</span></h1>
+<p class="muted">Attiva solo se il server parte con <code>DEBUG_MODE=1</code>. In questa stanza i ruoli di tutti sono visibili a te: non usarla per partite vere.</p>
+<div class="status" id="status"></div>
+<div class="error" id="error"></div>
+
+<section id="entry">
+  <fieldset>
+    <legend>Nuova stanza di prova</legend>
+    <label>Il tuo nome <input id="name" value="Fabio" maxlength="20"></label>
+    <label>Password della stanza <input id="password" value="prova"></label>
+    <label id="createPwBox" hidden>Password per creare stanze <input id="createAdminPassword" type="password"></label>
+    <button id="createBtn" class="primary">Crea stanza di prova</button>
+  </fieldset>
+</section>
+
+<section id="room" hidden>
+  <h2>Stanza <span id="roomCode"></span> <span class="muted" id="roomStatus"></span></h2>
+  <p class="muted">Altri possono entrare davvero dalla pagina normale con codice e password.</p>
+  <div>
+    <label style="display:inline">Giocatori totali <input id="total" type="number" min="5" max="10" value="7" style="width:4em"></label>
+    <button id="fillBtn">Riempi con giocatori di prova</button>
+    <button id="startBtn" class="primary">Inizia / nuova partita</button>
+    <button id="lobbyBtn">Torna alla stanza</button>
+  </div>
+  <div>
+    <label style="display:inline"><input id="auto" type="checkbox" style="width:auto"> Mosse casuali automatiche</label>
+    <label style="display:inline"><input id="autoExceptMe" type="checkbox" checked style="width:auto"> tranne le mie</label>
+    <button id="randomBtn">Una mossa casuale</button>
+  </div>
+  <h2 id="summary"></h2>
+  <div class="grid" id="grid"></div>
+  <h2>Registro pubblico</h2>
+  <div class="log" id="log"></div>
+</section>
+
+<script type="module">
+import { connect, expandActions, escapeHtml } from './client.js';
+const $ = (id) => document.getElementById(id);
+let state = null;
+let views = {};
+let autoTimer = null;
+
+const client = connect({
+  onStatus: (s) => ($('status').textContent = { connecting: 'Connessione…', open: 'Connesso', closed: 'Disconnesso, riprovo…' }[s]),
+  onMessage(msg) {
+    if (msg.type === 'error') {
+      $('error').textContent = `${msg.code}: ${msg.message ?? ''}`;
+      scheduleAuto();
+      return;
+    }
+    $('error').textContent = '';
+    if (msg.type === 'state') state = msg;
+    if (msg.type === 'debugState') views = msg.views;
+    if (['left', 'kicked', 'replaced'].includes(msg.type)) state = null;
+    render();
+    scheduleAuto();
+  },
+});
+
+fetch('config.json').then((r) => r.json()).then((c) => {
+  $('createPwBox').hidden = !c.createPasswordRequired;
+  if (!c.debug) $('error').textContent = 'Il server non è in modalità di prova (DEBUG_MODE=1).';
+});
+
+$('createBtn').onclick = () =>
+  client.send({ type: 'createRoom', debug: true, name: $('name').value, password: $('password').value, createPassword: $('createAdminPassword').value });
+$('fillBtn').onclick = () => {
+  const missing = Number($('total').value) - (state?.room.players.length ?? 0);
+  if (missing > 0) client.send({ type: 'debugAddPlayers', count: missing });
+};
+$('startBtn').onclick = () => client.send({ type: 'startGame' });
+$('lobbyBtn').onclick = () => client.send({ type: 'returnToLobby' });
+$('randomBtn').onclick = () => randomMove(false);
+$('auto').onchange = scheduleAuto;
+
+const nameOf = (id) => state?.room.players.find((p) => p.id === id)?.name ?? id;
+
+function sendAs(playerId, action) {
+  client.send({ type: 'debugAs', playerId, action });
+}
+
+function randomMove(respectExceptMe = true) {
+  const me = state?.you.id;
+  const candidates = [];
+  for (const [id, v] of Object.entries(views)) {
+    if (respectExceptMe && $('autoExceptMe').checked && id === me) continue;
+    const acts = expandActions(v.game, nameOf).filter((a) => !(a.action.type === 'vote' && v.game.availableActions[0]?.hasVoted));
+    for (const a of acts) candidates.push({ id, a });
+  }
+  if (!candidates.length) return false;
+  const pick = candidates[Math.floor(Math.random() * candidates.length)];
+  sendAs(pick.id, pick.a.action);
+  return true;
+}
+
+function scheduleAuto() {
+  clearTimeout(autoTimer);
+  if (!$('auto').checked || state?.room.status !== 'playing') return;
+  autoTimer = setTimeout(() => randomMove(true), 250);
+}
+
+const ROLE = { liberal: 'Liberale', fascist: 'Fascista', hitler: 'Hitler' };
+
+function render() {
+  $('entry').hidden = Boolean(state);
+  $('room').hidden = !state;
+  if (!state) return;
+  const { room } = state;
+  $('roomCode').textContent = room.code;
+  $('roomStatus').textContent = `(${room.status}, ${room.players.length} giocatori${room.debug ? '' : ', NON di prova'})`;
+  const any = Object.values(views)[0]?.game;
+  $('summary').textContent = any
+    ? `Fase: ${any.phase} · Leggi liberali ${any.policies.liberal}/5 · fasciste ${any.policies.fascist}/6 · tracciato ${any.electionTracker}/3` +
+      (any.winner ? ` · VINCONO: ${any.winner.party} (${any.winner.reason})` : '')
+    : '';
+  $('grid').innerHTML = room.players
+    .map((p) => {
+      const g = views[p.id]?.game;
+      const me = g?.you;
+      const acts = expandActions(g, nameOf);
+      const known = g ? g.players.filter((q) => q.role && q.id !== p.id).map((q) => `${escapeHtml(nameOf(q.id))}: ${ROLE[q.role]}`) : [];
+      const voted = g?.availableActions.find((a) => a.type === 'vote')?.hasVoted;
+      return `<div class="card ${acts.length && !voted ? 'turn' : ''} ${me && !me.alive ? 'dead' : ''}">
+        <b>${escapeHtml(p.name)}</b>${p.isHost ? ' ★' : ''}${p.connected ? ' · online' : ''}
+        ${me ? ` · <span class="role-${me.role}">${ROLE[me.role]}</span>${me.alive ? '' : ' · giustiziato'}` : ''}
+        ${g?.presidentId === p.id ? ' · Presidente' : ''}${g?.chancellorId === p.id ? ' · Cancelliere' : ''}${g?.nomineeId === p.id ? ' · candidato' : ''}
+        ${known.length ? `<div class="muted">Conosce: ${known.join(', ')}</div>` : ''}
+        ${g?.hand ? `<div>Mano: ${g.hand.join(', ')}</div>` : ''}
+        ${g?.knowledge?.length ? `<div class="muted">Sa: ${escapeHtml(JSON.stringify(g.knowledge))}</div>` : ''}
+        ${voted ? '<div class="muted">Ha votato (può cambiare)</div>' : ''}
+        <div>${acts.map((a, i) => `<button data-p="${p.id}" data-i="${i}">${escapeHtml(a.label)}</button>`).join('')}</div>
+      </div>`;
+    })
+    .join('');
+  for (const b of document.querySelectorAll('[data-p]')) {
+    b.onclick = () => sendAs(b.dataset.p, expandActions(views[b.dataset.p].game, nameOf)[b.dataset.i].action);
+  }
+  const log = any?.log ?? [];
+  $('log').innerHTML = log
+    .slice()
+    .reverse()
+    .map((e) => `<div>${escapeHtml(JSON.stringify(e).replace(/"([a-z0-9]{8})"/g, (m, id) => `"${nameOf(id)}"`))}</div>`)
+    .join('');
+}
+</script>
+</body>
+</html>
