@@ -967,3 +967,24 @@
     justify-content: center;
   }
 }
+/* Colonna destra senza scorrimento: solo la cronologia si accorcia (e mostra le voci più recenti). */
+@media (min-width: 1000px) {
+  .t-side-in {
+    overflow: hidden;
+    padding-right: 0;
+  }
+  .t-side .t-log {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .t-side-in > .small {
+    margin: 0;
+    font-size: 11px;
+  }
+  .t-side-in > .btn-sm {
+    flex: none;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}
