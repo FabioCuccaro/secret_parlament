@@ -6,7 +6,7 @@ services:
     container_name: parliament
     restart: unless-stopped
     ports:
-      - "8100:8100"        # accesso in rete locale: http://192.168.1.65:8100
+      - "8101:8100"        # rete locale: http://192.168.1.65:8101 (la 8100 è occupata sul NAS, e Tailscale usa 10000+porta)
     environment:
       CREATE_ROOM_PASSWORD: ${CREATE_ROOM_PASSWORD}
       TRUST_PROXY: "1"
