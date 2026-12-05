@@ -1394,8 +1394,21 @@ details.card > summary {
     grid-template-columns: 1fr 1fr;
     column-gap: 20px;
   }
+  /* Pulsanti sempre visibili: restano in basso nella colonna di destra anche se la pagina è lunga. */
   .screen-wide > .bottom {
-    width: min(100%, 520px);
+    position: sticky;
+    bottom: 16px;
+    z-index: 4;
+    width: calc(50% - 14px);
     margin-left: auto;
+    padding: 14px;
+    box-sizing: border-box;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgb(30 27 22 / 0.18);
+  }
+  .screen-wide {
+    padding-bottom: 16px;
   }
 }
