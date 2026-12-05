@@ -2,7 +2,7 @@
 // vista pubblica (nessun ruolo, nessuna carta in mano) finché la partita non finisce.
 
 import { connect, savedSession } from '../client.js';
-import { ATTRIBUTION, avatar, esc, lastVotes, logHtml, makeNameOf, miniBallot, pileHtml, publicStatus, tableBoardsHtml, turnStrip } from './views.js';
+import { ATTRIBUTION, avatar, esc, lastVotes, logHtml, makeNameOf, miniBallot, pileHtml, playerStats, publicStatus, tableBoardsHtml, turnStrip } from './views.js';
 import { ROLE_NAME, WIN_REASON, errorText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
 import { applyTheme, themeSwitcher } from './theme.js';
@@ -13,6 +13,14 @@ let view = null;
 let conn = 'connecting';
 let formShown = false;
 let debugMode = false;
+const HISTORY_KEY = 'secretParlament.tableHistory';
+function showHistory() {
+  try {
+    return localStorage.getItem(HISTORY_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 applyTheme();
 
@@ -55,6 +63,14 @@ $app.addEventListener('click', (ev) => {
   if (el.dataset.act === 'theme') {
     applyTheme(el.dataset.v);
     formShown = false;
+    render();
+  }
+  if (el.dataset.act === 'history') {
+    try {
+      localStorage.setItem(HISTORY_KEY, showHistory() ? '0' : '1');
+    } catch {
+      /* niente */
+    }
     render();
   }
   if (el.dataset.act === 'resume') client.resume(savedSession('device', 'secretParlament.table'));
@@ -142,8 +158,11 @@ function seats() {
   const nameOf = makeNameOf(room);
   const connected = new Map(room.players.map((p) => [p.id, p.connected]));
   const ev = lastVotes(game);
+  const stats = playerStats(game);
   return `<div class="seats">${game.players
-    .map((p) => {
+    .map((p, i) => {
+      const st = stats.get(p.id);
+      const laws = st.laws.map((l) => `<span class="law law-${l}" title="${l === 'liberal' ? 'Liberale' : 'Fascista'}">${l === 'liberal' ? icon.liberal(11) : icon.fascist(11)}</span>`).join('');
       const plate = p.isPresident
         ? '<span class="plate plate-pres">Presidente</span>'
         : p.isChancellor
@@ -164,9 +183,14 @@ function seats() {
       }
       return `<div class="seat-wrap ${p.alive ? '' : 'is-dead'}">${plate}
         <div class="seat ${p.isPresident || p.isChancellor ? 'is-gov' : ''}">
+          <span class="seat-no" title="Ordine di turno">${i + 1}</span>
           <div class="seat-id">${avatar(room, p.id, true)}<b class="pl-name">${esc(nameOf(p.id))}</b><span class="badges">${tags.join('')}</span></div>
           ${ballot}
-        </div></div>`;
+        </div>
+        ${showHistory() ? `<div class="seat-stats" aria-label="Storico di ${esc(nameOf(p.id))}">
+          <span class="stat"><span class="label">Leggi</span><span class="laws">${laws || '<i>–</i>'}</span></span>
+          <span class="stat"><span class="label">Voti</span><span class="nw"><b>${st.ja}</b> Ja · <b>${st.nein}</b> No</span></span>
+        </div>` : ''}</div>`;
     })
     .join('')}</div>`;
 }
@@ -209,6 +233,7 @@ function gameView() {
         <div class="card t-log"><div class="label">Cronologia</div>${logHtml(game, room, { limit: 30 })}</div>
         <p class="small">Vista pubblica: nessun ruolo e nessuna carta in mano.</p>
         ${themeSwitcher()}
+        <button type="button" class="btn btn-ghost btn-sm" data-act="history" aria-pressed="${showHistory()}">Storico sotto i giocatori: ${showHistory() ? 'attivo' : 'disattivato'}</button>
       </aside>
     </section>
     <footer class="t-foot attrib">${ATTRIBUTION}</footer>

@@ -97,6 +97,22 @@ export function lastVotes(game) {
   return null;
 }
 
+/** Dati pubblici per giocatore ricavati dal registro: leggi promulgate come Presidente/Cancelliere e voti dati. */
+export function playerStats(game) {
+  const stats = new Map(game.players.map((p) => [p.id, { laws: [], ja: 0, nein: 0 }]));
+  for (const e of game.log ?? []) {
+    if (e.type === 'policy_enacted') {
+      for (const id of [e.presidentId, e.chancellorId]) stats.get(id)?.laws.push(e.policy);
+    } else if (e.type === 'election_result') {
+      for (const [id, vote] of Object.entries(e.votes ?? {})) {
+        const s = stats.get(id);
+        if (s) s[vote ? 'ja' : 'nein']++;
+      }
+    }
+  }
+  return stats;
+}
+
 export function voteChip(v) {
   return v === undefined ? '' : `<span class="vote ${v ? 'vote-ja' : 'vote-nein'}">${v ? 'Ja!' : 'Nein'}</span>`;
 }

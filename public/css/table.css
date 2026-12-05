@@ -531,3 +531,76 @@
     font-size: 22px;
   }
 }
+
+/* Scheda giocatore arricchita: numero di posto e storico */
+.seat {
+  position: relative;
+}
+.seat-no {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.seat-stats {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 11px;
+  color: var(--muted);
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stat .label {
+  width: 38px;
+  font-size: 9px;
+}
+.stat b {
+  color: var(--ink);
+}
+.laws {
+  display: inline-flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.law {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  color: var(--paper);
+}
+.law-liberal {
+  background: var(--lib);
+}
+.law-fascist {
+  background: var(--fas);
+}
+.laws i {
+  font-style: normal;
+}
+.nw {
+  white-space: nowrap;
+}
+.seat-stats .label {
+  flex-shrink: 0;
+}
+.seats {
+  align-items: stretch;
+}
+.seat-wrap .seat {
+  flex: 1 1 auto;
+}
