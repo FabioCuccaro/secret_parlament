@@ -741,3 +741,122 @@
     radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) 6px calc(100% - 6px) / 8px 8px no-repeat,
     radial-gradient(circle at 35% 30%, #eef0f2, #5b6268 70%) calc(100% - 6px) calc(100% - 6px) / 8px 8px no-repeat;
 }
+
+/* Legge promulgata, design C17: foglio con emblema, righe e bollo. */
+.art {
+  background: var(--paper, #f1e6cc);
+  color: var(--ink);
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 10px 10px;
+  border: 2.5px solid var(--lib);
+}
+.art-fascist {
+  border-color: var(--fas);
+}
+.art-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.art-emblem {
+  width: 34%;
+  max-width: 54px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  padding: 18%;
+  box-sizing: border-box;
+  background: var(--lib);
+}
+.art-fascist .art-emblem {
+  background: var(--fas);
+}
+.art-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.art .art-word {
+  font-size: clamp(16px, 1.7vw, 24px);
+  color: var(--lib);
+  line-height: 1;
+}
+.art-fascist .art-word {
+  color: var(--fas);
+}
+.art-sub {
+  font-family: var(--font-label);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.art-rule {
+  height: 2px;
+  background: var(--lib);
+}
+.art-fascist .art-rule {
+  background: var(--fas);
+}
+.art-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.art-lines i {
+  display: block;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--lib);
+  opacity: 0.28;
+}
+.art-fascist .art-lines i {
+  background: var(--fas);
+}
+.art-lines i:nth-child(2) { width: 88%; }
+.art-lines i:nth-child(3) { width: 70%; }
+.art-lines i:nth-child(4) { width: 92%; }
+.art-lines i:nth-child(5) { width: 55%; }
+.art-seal {
+  margin-top: auto;
+  border: 1.5px dashed var(--lib);
+  color: var(--lib);
+  font-family: var(--font-label);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 3px 2px;
+}
+.art-fascist .art-seal {
+  border-color: var(--fas);
+  color: var(--fas);
+}
+.art .art-shape,
+.art-top {
+  display: none;
+}
+.art-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.art-emblem {
+  display: block;
+  width: 44px;
+  max-width: none;
+  padding: 9px;
+}
+.art-seal {
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+}
+.art .art-word {
+  font-size: clamp(16px, 1.6vw, 22px);
+}
+.art-seal {
+  margin: auto 8px 4px;
+}

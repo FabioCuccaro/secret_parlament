@@ -239,10 +239,11 @@ export function turnStrip(game, room, { youId = null, open = false } = {}) {
 /** Foglio "articolo" di una legge promulgata. */
 function articleHtml(policy, n) {
   const word = policy === 'liberal' ? 'Liberale' : 'Fascista';
-  return `<div class="art art-${policy}" style="--tilt:${n % 2 ? -1.6 : 1.3}deg">
-    <span class="art-top"><span>Articolo ${n}</span><span>G.U.</span></span>
-    <span class="art-shape">${roleIcon(policy, 40)}</span>
-    <span class="art-word">${word}</span>
+  return `<div class="art art-${policy}">
+    <span class="art-head"><span class="art-emblem">${partyEmblem(policy)}</span><span class="art-title"><span class="art-word">${word}</span><span class="art-sub">Articolo</span></span></span>
+    <span class="art-rule"></span>
+    <span class="art-lines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="art-seal">N° ${String(n).padStart(2, '0')} · approvata</span>
   </div>`;
 }
 
