@@ -791,7 +791,7 @@ function phasePanel() {
         <p class="small">Il Presidente ti ha passato 2 carte. Tocca quella da promulgare: l’altra viene scartata.${game.vetoRejected ? ' Il Presidente ha rifiutato il veto: devi promulgare.' : ''}</p>
         <div class="cards">${game.hand.map((c, i) => policyCard(c, { index: i, selected: ui.card === i, action: 'card' })).join('')}</div>
         <button type="button" class="btn btn-primary" data-act="enact" ${ui.card === null ? 'disabled' : ''}>${ui.card === null ? 'Scegli la carta da promulgare' : `Promulga la legge ${game.hand[ui.card] === 'liberal' ? 'liberale' : 'fascista'}`}</button>
-        ${veto ? `<button type="button" class="btn btn-ghost" data-act="veto">Proponi il veto</button><p class="small">Veto: se il Presidente accetta, nessuna legge e un governo fallito in più.</p>` : ''}
+        ${veto ? `<button type="button" class="btn-veto" data-act="veto">${icon.veto(26)}Proponi il veto</button><p class="small">Veto: se il Presidente accetta, nessuna legge e un governo fallito in più.</p>` : ''}
       </div>`;
     }
     case 'veto': {
@@ -800,6 +800,7 @@ function phasePanel() {
       return `<div class="card now now-mine">
         <div class="label">Tocca a te · Presidente</div>
         <h1 class="title">Il Cancelliere propone il veto</h1>
+        <div class="vetobox">${icon.veto(34)}<b>Veto: scartare entrambe le carte?</b></div>
         <p class="small">Queste sono le carte che hai passato. Se accetti vengono scartate entrambe e il tracciato dei governi falliti avanza di 1${game.electionTracker === 2 ? ' (sarà caos)' : ''}. Se rifiuti, il Cancelliere deve promulgarne una.</p>
         <div class="cards cards-static">${(game.hand ?? []).map((c) => policyCard(c, { action: 'none', index: 0 })).join('')}</div>
         <div class="row2">
