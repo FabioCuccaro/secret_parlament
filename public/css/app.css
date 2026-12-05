@@ -1146,48 +1146,53 @@ details.card > summary {
   cursor: not-allowed;
 }
 
-/* Schermi larghi (giocare da PC): azioni a sinistra, tabellone e giocatori a destra. */
+/* Schermi larghi (giocare da PC): azioni a sinistra, tabellone e giocatori a destra;
+   su schermi molto larghi tre colonne. */
 .col {
   display: contents;
 }
 @media (min-width: 1000px) {
   .screen-game {
-    max-width: 1120px;
+    max-width: 1800px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .screen-game .topbar {
+    margin-left: -32px;
+    margin-right: -32px;
+    padding-left: 32px;
+    padding-right: 32px;
   }
   .game-cols {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: 24px;
+    gap: 28px;
     align-items: start;
   }
   .col {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
     min-width: 0;
   }
+  .game-cols .targets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
 }
-
-/* Logo e titolo */
-.brand-icon {
-  border-radius: 6px;
-  flex-shrink: 0;
+@media (min-width: 1500px) {
+  .game-cols {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 4fr);
+  }
+  .col-info {
+    display: contents;
+  }
 }
-.brand {
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  text-transform: var(--display-transform);
-  letter-spacing: var(--display-spacing);
-  font-size: 20px;
-  line-height: 1;
-}
-.hero-icon {
-  border-radius: 12px;
-  margin-bottom: 10px;
-  box-shadow: 0 3px 0 rgb(0 0 0 / 0.2);
-}
-@media (max-width: 560px) {
-  .brand {
-    display: none;
+@media (min-width: 1000px) and (max-width: 1499px) {
+  .game-cols .players {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
   }
 }
