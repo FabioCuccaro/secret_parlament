@@ -11,7 +11,7 @@ così il NAS può scaricarla senza login.
 
 ## 2. Sul NAS (app Docker UGOS → Project)
 1. Crea la cartella `docker/parliament` e mettici `deploy/docker-compose.yml` e un `.env` copiato da `deploy/env.example`.
-2. Importa il progetto. Per provare in rete locale basta `docker compose up -d` equivalente (nessun profilo): http://192.168.1.65:8100
+2. Importa il progetto. Per provare in rete locale basta `docker compose up -d` equivalente (nessun profilo): http://192.168.1.65:8101
 3. Aggiornare: ricrea il progetto/scarica di nuovo l'immagine.
 
 ## 3. Da fuori casa
