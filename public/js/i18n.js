@@ -65,6 +65,7 @@ const ERRORS = {
   invalid_code: 'Il codice stanza è di 4 lettere.',
   invalid_session: 'Sessione scaduta: rientra con codice e password.',
   invalid_target: 'Giocatore non valido.',
+  invalid_same_party: 'Scegli due giocatori diversi.',
   invalid_action: 'Azione non valida.',
   create_forbidden: 'Password per creare stanze errata.',
   too_many_rooms: 'Troppe stanze aperte, riprova più tardi.',

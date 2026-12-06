@@ -51,8 +51,10 @@ export function partyOf(role) {
  * @param {string[]} opts.playerIds id dei giocatori nell'ordine dei posti al tavolo (5–10).
  * @param {number|string} [opts.seed] seme per ruoli, mazzo e primo Presidente.
  * @param {string} [opts.firstPresidentId] se omesso, il primo Presidente è casuale.
+ * @param {string[]} [opts.sameParty] regola della casa: due giocatori che finiscono nello stesso
+ *   partito (la fazione resta casuale; i conteggi ufficiali dei ruoli sono rispettati).
  */
-export function createGame({ playerIds, seed = Date.now(), firstPresidentId } = {}) {
+export function createGame({ playerIds, seed = Date.now(), firstPresidentId, sameParty } = {}) {
   if (!Array.isArray(playerIds)) fail('invalid_players', 'playerIds deve essere un array');
   const n = playerIds.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) {
@@ -62,6 +64,12 @@ export function createGame({ playerIds, seed = Date.now(), firstPresidentId } = 
     fail('invalid_players', 'ogni id giocatore deve essere una stringa non vuota');
   }
   if (new Set(playerIds).size !== n) fail('duplicate_players', 'id giocatore duplicati');
+  if (
+    sameParty != null &&
+    !(Array.isArray(sameParty) && sameParty.length === 2 && sameParty[0] !== sameParty[1] && sameParty.every((id) => playerIds.includes(id)))
+  ) {
+    fail('invalid_same_party', 'sameParty deve indicare due giocatori diversi della partita');
+  }
 
   const state = {
     version: STATE_VERSION,
@@ -95,6 +103,15 @@ export function createGame({ playerIds, seed = Date.now(), firstPresidentId } = 
     ...Array(fascists).fill(ROLE.FASCIST),
     ...Array(liberals).fill(ROLE.LIBERAL),
   ]);
+  if (sameParty) {
+    const [a, b] = sameParty.map((id) => playerIds.indexOf(id));
+    if (partyOf(roles[a]) !== partyOf(roles[b])) {
+      // Scambia il ruolo di b con quello di un terzo giocatore del partito di a:
+      // esiste sempre (almeno 2 Fascisti incl. Hitler, almeno 3 Liberali).
+      const c = roles.findIndex((r, i) => i !== a && i !== b && partyOf(r) === partyOf(roles[a]));
+      [roles[b], roles[c]] = [roles[c], roles[b]];
+    }
+  }
   state.players = playerIds.map((id, i) => ({ id, role: roles[i], alive: true }));
   for (const id of playerIds) state.knowledge[id] = [];
 
