@@ -4,7 +4,19 @@ Un gioco di deduzione sociale per 5–10 amici, ispirato a **Secret Hitler**: i 
 
 Progetto privato, solo per uso personale e non commerciale.
 
-<!-- Screenshot: da aggiungere quando l'interfaccia sarà stabile -->
+## Com'è fatto
+
+Sul telefono di ogni giocatore: ruolo segreto, voto e scelta delle leggi.
+
+<p>
+  <img src="docs/img/telefono-ruolo.png" alt="Il ruolo segreto sul telefono" width="30%">
+  <img src="docs/img/telefono-voto.png" alt="Votazione Ja!/Nein sul telefono" width="30%">
+  <img src="docs/img/telefono-leggi.png" alt="Il Presidente sceglie le leggi" width="30%">
+</p>
+
+Lo schermo tavolo (facoltativo) per PC, TV o Discord: plance, mazzo, giocatori e cronologia, senza mai mostrare ruoli o carte.
+
+![Lo schermo tavolo durante una votazione](docs/img/tavolo.png)
 
 ## Come si gioca
 
