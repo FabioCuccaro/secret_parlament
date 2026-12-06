@@ -65,7 +65,7 @@ npm test
 
 ## Licenza e attribuzioni
 
-Basato su *Secret Hitler* di Mike Boxleiter, Tommy Maranges e Max Temkin (illustrazioni di Mac Schubert), [secrethitler.com](https://www.secrethitler.com). Questo progetto usa la stessa licenza, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it) (vedi [LICENSE](LICENSE)), e non è affiliato agli autori. Grafica e simboli sono originali.
+Basato su *Secret Hitler* di Mike Boxleiter, Tommy Maranges e Max Temkin (Goat, Wolf & Cabbage; illustrazioni di Mackenzie Schubert), [secrethitler.com](https://www.secrethitler.com). Questo progetto usa la stessa licenza, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it) (vedi [LICENSE](LICENSE)), e non è affiliato agli autori. Grafica e simboli sono originali. Modifiche, font (inclusi nel repo, licenza OFL) e librerie: [NOTICE.md](NOTICE.md).
 
 ## Per chi sviluppa
 
