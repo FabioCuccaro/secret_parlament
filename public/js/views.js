@@ -167,10 +167,10 @@ export function logHtml(game, room, { limit = 40 } = {}) {
     .join('')}</ol>`;
 }
 
-export const ATTRIBUTION = `Ispirato a <i>Secret Hitler</i> di Mike Boxleiter, Tommy Maranges e Max Temkin (illustrazioni di Mac Schubert),
+export const ATTRIBUTION = `Ispirato a <i>Secret Hitler</i> di Mike Boxleiter, Tommy Maranges e Max Temkin (illustrazioni di Mackenzie Schubert),
   <a href="https://www.secrethitler.com" target="_blank" rel="noopener">secrethitler.com</a>, licenza
   <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.
-  Progetto privato e non commerciale, non affiliato agli autori, stessa licenza.`;
+  Progetto privato e non commerciale, adattato in app, grafica originale, non affiliato agli autori, stessa licenza.`;
 
 /** Frase su cosa sta succedendo ora, uguale per tutti (usata da tavolo e telefono). */
 export function publicStatus(game, room) {
