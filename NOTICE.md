@@ -12,9 +12,9 @@ Questo progetto è distribuito con la stessa licenza, **CC BY-NC-SA 4.0**, solo 
 
 ## Font
 
-I font sono caricati da Google Fonts e hanno tutti licenza SIL Open Font License 1.1 (<https://openfontlicense.org>). Non sono inclusi nel repository.
+I font sono inclusi nel repository (cartella `public/fonts`, così il gioco funziona senza contattare Google) e hanno tutti licenza SIL Open Font License 1.1. I testi completi, con i copyright degli autori, sono in [public/fonts/LICENSE-FONTS.txt](public/fonts/LICENSE-FONTS.txt).
 
-- Anton, Fraunces, IBM Plex Mono, IBM Plex Sans, Inter, Space Grotesk, UnifrakturCook
+- Anton, Fraunces, IBM Plex Mono, IBM Plex Sans, Inter, Space Grotesk, UnifrakturCook (file ottenuti da Google Fonts, solo sottoinsiemi latin e latin-ext)
 
 ## Librerie
 
