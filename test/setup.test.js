@@ -71,3 +71,30 @@ test('7–10 giocatori: i Fascisti si conoscono e conoscono Hitler, Hitler non c
     for (const l of libIds) assert.deepEqual(known(l), { [l]: 'liberal' });
   }
 });
+
+test('regola della casa: due giocatori nello stesso partito, conteggi ufficiali intatti', () => {
+  const party = (r) => (r === 'liberal' ? 'liberal' : 'fascist');
+  const seen = new Set();
+  for (let n = 5; n <= 10; n++) {
+    for (let seed = 0; seed < 60; seed++) {
+      const playerIds = ids(n);
+      const pair = [playerIds[1], playerIds[n - 1]];
+      const s = createGame({ playerIds, seed, sameParty: pair });
+      const role = (id) => s.players.find((p) => p.id === id).role;
+      assert.equal(party(role(pair[0])), party(role(pair[1])), `n=${n} seed=${seed}`);
+      seen.add(party(role(pair[0])));
+      const count = (r) => s.players.filter((p) => p.role === r).length;
+      assert.equal(count('hitler'), 1);
+      assert.equal(count('fascist'), ROLE_COUNTS[n].fascists);
+      assert.equal(count('liberal'), ROLE_COUNTS[n].liberals);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['fascist', 'liberal'], 'la fazione resta casuale');
+});
+
+test('regola della casa: coppia non valida rifiutata', () => {
+  const playerIds = ids(5);
+  assert.throws(() => createGame({ playerIds, sameParty: [playerIds[0], playerIds[0]] }), RuleError);
+  assert.throws(() => createGame({ playerIds, sameParty: [playerIds[0], 'zzz'] }), RuleError);
+  assert.throws(() => createGame({ playerIds, sameParty: [playerIds[0]] }), RuleError);
+});

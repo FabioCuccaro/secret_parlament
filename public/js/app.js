@@ -201,6 +201,23 @@ const handlers = {
   backToLobby: () => {
     ask({ title: 'Tornare alla sala d’attesa?', text: 'I ruoli verranno rimescolati e distribuiti di nuovo.', ok: 'Annulla e rimescola' }, () => send({ type: 'returnToLobby' }));
   },
+  // Regola della casa: tocca due giocatori; il secondo tocco conferma la coppia, un altro tocco la annulla.
+  pairToggle: (el) => {
+    const id = el.dataset.id;
+    const pair = state.sameParty ?? [];
+    if (pair.includes(id)) {
+      ui.pairPick = null;
+      return send({ type: 'setSameParty', playerIds: [] });
+    }
+    if (pair.length === 2) ui.pairPick = null;
+    if (!ui.pairPick || ui.pairPick === id) {
+      ui.pairPick = ui.pairPick === id ? null : id;
+      return render(true);
+    }
+    const first = ui.pairPick;
+    ui.pairPick = null;
+    send({ type: 'setSameParty', playerIds: [first, id] });
+  },
   emblem: (el) => send({ type: 'setEmblem', emblem: el.dataset.e }),
   kick: (el) => {
     const name = makeNameOf(state.room)(el.dataset.id);
@@ -508,6 +525,26 @@ function debugTools() {
   </div>`;
 }
 
+/** Regola della casa, visibile solo all'host: due giocatori nello stesso partito (fazione casuale). */
+function houseRuleCard() {
+  const { room, you } = state;
+  if (!you.isHost) return '';
+  const pair = state.sameParty ?? [];
+  const nameOf = makeNameOf(room);
+  const picked = pair.length ? pair : ui.pairPick ? [ui.pairPick] : [];
+  const buttons = room.players
+    .map((p) => `<button type="button" class="btn btn-sm ${picked.includes(p.id) ? 'btn-primary' : 'btn-ghost'}" data-act="pairToggle" data-id="${esc(p.id)}" aria-pressed="${picked.includes(p.id)}">${esc(p.name)}</button>`)
+    .join(' ');
+  const text = pair.length
+    ? `${esc(nameOf(pair[0]))} e ${esc(nameOf(pair[1]))} finiranno nello stesso partito. Il partito resta casuale e nessuno lo saprà, a parte te. Tocca uno dei due per annullare.`
+    : 'Facoltativa. Tocca due giocatori: finiranno nello stesso partito (Liberali o Fascisti, a sorte). Gli altri ruoli restano casuali.';
+  return `<div class="card">
+    <div class="card-head"><span class="label">Regola della casa</span></div>
+    <p class="small">${text}</p>
+    <div class="row-wrap">${buttons}</div>
+  </div>`;
+}
+
 function lobbyScreen() {
   const { room, you } = state;
   const n = room.players.length;
@@ -539,6 +576,7 @@ function lobbyScreen() {
         <div class="card-head"><span class="label">Giocatori</span><span class="count">${n} / ${room.maxPlayers}</span></div>
         <ol class="players">${rows}</ol>
       </div>
+      ${houseRuleCard()}
       <div class="card card-emblems">
         <div class="card-head"><span class="label">Il tuo simbolo</span></div>
         <div class="emblems">${EMBLEMS.map((e) => {

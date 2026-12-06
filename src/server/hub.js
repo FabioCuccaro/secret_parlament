@@ -156,6 +156,8 @@ export class Hub {
         return this.#setEmblem(room, player, msg);
       case 'setReady':
         return this.#setReady(room, player, msg);
+      case 'setSameParty':
+        return this.#setSameParty(room, player, msg);
       case 'startGame':
         return this.#startGame(room, player);
       case 'confirmRole':
@@ -195,6 +197,7 @@ export class Hub {
       password: hashPassword(password),
       players: [],
       hostId: null,
+      sameParty: null,
       status: STATUS.LOBBY,
       game: null,
       gameNumber: 0,
@@ -357,6 +360,7 @@ export class Hub {
 
   #removePlayer(room, player) {
     room.players = room.players.filter((p) => p !== player);
+    if (room.sameParty?.includes(player.id)) room.sameParty = null;
     player.token = '';
     if (room.players.length === 0) {
       this.#closeRoom(room);
@@ -377,6 +381,22 @@ export class Hub {
     this.#broadcast(room);
   }
 
+  /** Regola della casa (solo host, solo in sala d'attesa): due giocatori nello stesso partito. */
+  #setSameParty(room, player, msg) {
+    this.#requireHost(room, player);
+    if (room.status !== STATUS.LOBBY) fail('game_in_progress', 'la partita è già iniziata');
+    const ids = msg.playerIds;
+    if (ids == null || (Array.isArray(ids) && ids.length === 0)) {
+      room.sameParty = null;
+    } else {
+      const valid =
+        Array.isArray(ids) && ids.length === 2 && ids[0] !== ids[1] && ids.every((id) => room.players.some((p) => p.id === id));
+      if (!valid) fail('invalid_target', 'scegli due giocatori diversi della stanza');
+      room.sameParty = [...ids];
+    }
+    this.#broadcast(room);
+  }
+
   /** Passo 2: l'host distribuisce ruoli e partiti; ognuno dovrà confermare di averli visti. */
   #startGame(room, player) {
     this.#requireHost(room, player);
@@ -386,7 +406,11 @@ export class Hub {
       fail('invalid_player_count', `servono da ${MIN_PLAYERS} a ${MAX_PLAYERS} giocatori (ora ${n})`);
     }
     if (!room.players.every((p) => p.ready)) fail('not_ready', 'non tutti i giocatori sono pronti');
-    room.game = createGame({ playerIds: room.players.map((p) => p.id), seed: this.seed() });
+    room.game = createGame({
+      playerIds: room.players.map((p) => p.id),
+      seed: this.seed(),
+      sameParty: room.sameParty ?? undefined,
+    });
     room.status = STATUS.SETUP;
     room.gameNumber += 1;
     for (const p of room.players) p.ack = p.bot;
@@ -515,6 +539,8 @@ export class Hub {
       type: 'state',
       room: this.#publicRoom(room),
       you: { id: player.id, name: player.name, isHost: player.id === room.hostId },
+      // la regola della casa è nota solo all'host
+      sameParty: player.id === room.hostId ? room.sameParty : null,
       game: room.game && room.game.players.some((p) => p.id === player.id) ? getPlayerView(room.game, player.id) : null,
     };
   }

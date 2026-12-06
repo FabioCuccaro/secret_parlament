@@ -80,6 +80,21 @@ describe('stanze', () => {
     assert.equal(c.last().code, 'room_full');
   });
 
+  it('regola della casa: solo l\'host la imposta e solo lui la vede', () => {
+    const hub = makeHub();
+    const { conns, host } = roomWith(hub, 5);
+    const ids = host.last('state').room.players.map((p) => p.id);
+    hub.handle(conns[1], { type: 'setSameParty', playerIds: [ids[1], ids[2]] });
+    assert.equal(conns[1].last().code, 'not_host');
+    hub.handle(host, { type: 'setSameParty', playerIds: [ids[1], ids[1]] });
+    assert.equal(host.last().code, 'invalid_target');
+    hub.handle(host, { type: 'setSameParty', playerIds: [ids[1], ids[2]] });
+    assert.deepEqual(host.last('state').sameParty, [ids[1], ids[2]]);
+    assert.equal(conns[1].last('state').sameParty, null, 'gli altri non lo vedono');
+    hub.handle(host, { type: 'setSameParty', playerIds: [] });
+    assert.equal(host.last('state').sameParty, null);
+  });
+
   it("solo l'host può iniziare, e solo con 5–10 giocatori", () => {
     const hub = makeHub();
     const { conns, host } = roomWith(hub, 4);
