@@ -1,4 +1,4 @@
-# Parliament – dettagli tecnici
+# Secret Parliament – dettagli tecnici
 
 Documento per chi sviluppa: motore delle regole, server, protocollo e interfaccia. Per installazione e uso vedi il [README](../README.md).
 

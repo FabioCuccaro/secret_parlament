@@ -1,4 +1,4 @@
-# Parliament
+# Secret Parliament
 
 Un gioco di deduzione sociale per 5–10 amici, ispirato a **Secret Hitler**: i Liberali cercano di approvare le loro leggi, i Fascisti (e Hitler) di infiltrarsi al governo. Si gioca dal telefono, in italiano; la discussione avviene a voce o su Discord.
 

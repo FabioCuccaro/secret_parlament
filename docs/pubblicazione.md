@@ -1,4 +1,4 @@
-# Pubblicare Parliament sul NAS
+# Pubblicare Secret Parliament sul NAS
 
 Il gioco gira in un container Docker; un secondo container (Cloudflare Tunnel) lo rende
 raggiungibile da fuori casa senza aprire porte sul router.
