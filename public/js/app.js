@@ -454,7 +454,7 @@ function entryScreen() {
     <header class="hero">
       <img class="hero-icon" src="icon.svg" alt="" width="56" height="56">
       <div class="eyebrow">Partita tra amici</div>
-      <h1 class="display">Parliament</h1>
+      <h1 class="display">Secret Parliament</h1>
       <p class="lead">${join ? 'Inserisci il codice della stanza e la password che l’host ha condiviso su Discord.' : 'Crea una stanza, poi condividi codice e password su Discord.'}</p>
     </header>
     ${ui.notice ? `<div class="notice" role="status"><p>${esc(ui.notice)}</p><button type="button" class="btn btn-ghost btn-sm" data-act="dismissNotice">Ok</button></div>` : ''}
@@ -484,7 +484,7 @@ function entryScreen() {
 function topBar(extra = '') {
   const { room, game } = state;
   return `<header class="topbar">
-    <div class="topbar-left"><img class="brand-icon" src="icon.svg" alt="" width="28" height="28"><span class="brand">Parliament</span><span class="label">Stanza</span><span class="code">${esc(room.code)}</span></div>
+    <div class="topbar-left"><img class="brand-icon" src="icon.svg" alt="" width="28" height="28"><span class="brand">Secret Parliament</span><span class="label">Stanza</span><span class="code">${esc(room.code)}</span></div>
     <div class="topbar-right">
       ${extra}
       ${game ? `<span class="chip">Turno ${game.round}</span>` : ''}

@@ -1,4 +1,4 @@
-# Parliament sul NAS: gioco + tunnel Cloudflare.
+# Secret Parliament sul NAS: gioco + tunnel Cloudflare.
 # Copia deploy/env.example in .env (stessa cartella) e compila i valori.
 services:
   parliament:

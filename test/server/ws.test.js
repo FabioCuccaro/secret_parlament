@@ -56,7 +56,7 @@ describe('server HTTP + WebSocket', () => {
     const page = await fetch(`http://${base}/`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-type'), /text\/html/);
-    assert.match(await page.text(), /Parliament/);
+    assert.match(await page.text(), /Secret Parliament/);
     assert.deepEqual(await (await fetch(`http://${base}/healthz`)).json(), { ok: true, rooms: 0 });
     assert.deepEqual(await (await fetch(`http://${base}/config.json`)).json(), { debug: false, createPasswordRequired: false });
     assert.equal((await fetch(`http://${base}/client.js`)).status, 200);
