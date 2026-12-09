@@ -21,5 +21,7 @@ Imposta `ALLOWED_ORIGINS=https://gioco.tuodominio.it` e avvia con il profilo `do
 
 **B. Provvisorio, senza account**: avvia con il profilo `rapido`; l'indirizzo `https://xxxx.trycloudflare.com`
 compare nei log di `parliament-tunnel-rapido` e cambia a ogni riavvio.
+Col profilo `rapido` parte anche `parliament-notifica`: appena il tunnel è pronto scrive il nuovo indirizzo
+in un canale Discord. Crea il webhook (Impostazioni canale → Integrazioni → Webhook) e metti l'indirizzo in `DISCORD_WEBHOOK_URL`.
 
 Il server si fida di Cloudflare per l'IP reale (`TRUST_PROXY=1`); la modalità debug resta spenta.
