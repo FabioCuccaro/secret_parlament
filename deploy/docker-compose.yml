@@ -34,11 +34,12 @@ services:
     depends_on: [parliament]
     profiles: ["rapido"]
 
-  # Manda su Discord il nuovo indirizzo ad ogni avvio (serve DISCORD_WEBHOOK_URL).
+  # Controlla ogni 15 s l'indirizzo del tunnel e lo manda su Discord quando cambia
+  # (anche dopo un aggiornamento o una ricreazione del tunnel). Serve DISCORD_WEBHOOK_URL.
   notifica-indirizzo:
     image: curlimages/curl:latest
     container_name: parliament-notifica
-    restart: "no"
+    restart: unless-stopped
     environment:
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
     depends_on: [cloudflared-rapido]
@@ -46,11 +47,13 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        for i in $$(seq 1 60); do
-          H=$$(curl -s http://cloudflared-rapido:2000/quicktunnel | sed -n 's/.*"hostname":"\([^"]*\)".*/\1/p')
-          if [ -n "$$H" ]; then
-            curl -sf -H 'Content-Type: application/json' -d "{\"content\":\"Secret Parliament è online: https://$$H\"}" "$$DISCORD_WEBHOOK_URL" && echo "notifica inviata: $$H" && exit 0
+        LAST=""
+        while true; do
+          H=$$(curl -s -m 5 http://cloudflared-rapido:2000/quicktunnel | sed -n 's/.*"hostname":"\([^"]*\)".*/\1/p')
+          if [ -n "$$H" ] && [ "$$H" != "$$LAST" ]; then
+            if curl -sf -m 10 -H 'Content-Type: application/json' -d "{\"content\":\"Secret Parliament è online: https://$$H\"}" "$$DISCORD_WEBHOOK_URL" >/dev/null; then
+              LAST="$$H"; echo "notifica inviata: $$H"
+            fi
           fi
-          sleep 5
+          sleep 15
         done
-        echo "indirizzo non trovato"; exit 1
