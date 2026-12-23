@@ -14,3 +14,4 @@ export {
   partyOf,
 } from './game.js';
 export { getPlayerView, getPublicView, knownRoles, availableActions } from './view.js';
+export { buildReplay, makeRecord } from './replay.js';
