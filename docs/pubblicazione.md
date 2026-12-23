@@ -14,6 +14,13 @@ così il NAS può scaricarla senza login.
 2. Importa il progetto. Per provare in rete locale basta `docker compose up -d` equivalente (nessun profilo): http://192.168.1.65:8101
 3. Aggiornare: ricrea il progetto/scarica di nuovo l'immagine.
 
+### Partite salvate (cartella `data`)
+Il gioco salva stanze e partite in `rooms.json` dopo ogni azione (scrittura atomica), così un riavvio o un aggiornamento del container non le perde:
+giocatori e tavolo si riconnettono da soli. Il compose monta `./data` (accanto al compose, es. `docker/parliament/data`) su `/data`.
+Il container gira come utente `node` (uid 1000): se la cartella `data` viene creata dal NAS come root e il gioco non riesce a scriverci
+(nei log: «salvataggio … fallito»), dai i permessi con `chmod 777 data` o `chown 1000:1000 data`.
+Per ricominciare da zero basta fermare il container e cancellare `data/rooms.json`. Il file contiene i token dei giocatori: non condividerlo.
+
 ## 3. Da fuori casa
 **A. Con dominio (definitivo)**: dominio su Cloudflare → Zero Trust → Networks → Tunnels → crea tunnel,
 copia il token in `TUNNEL_TOKEN`, aggiungi un Public hostname `gioco.tuodominio.it` → servizio `http://parliament:8100`.

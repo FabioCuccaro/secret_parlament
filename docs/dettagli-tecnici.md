@@ -80,6 +80,7 @@ Un solo processo Node serve i file del client (`public/`) e il WebSocket su `/ws
 | `ALLOWED_ORIGINS` | vuota | origini ammesse per il WebSocket, es. `https://gioco.tuodominio.it` |
 | `MAX_ROOMS` | `50` | stanze aperte contemporaneamente |
 | `ROOM_IDLE_MINUTES` | `720` | una stanza senza nessuno connesso viene chiusa dopo questo tempo |
+| `DATA_DIR` | vuoto (`/data` nel Docker) | cartella dove salvare le partite in `rooms.json`; vuoto = nessun salvataggio |
 | `DEBUG_MODE` | `0` | `1` attiva la modalità di prova (vedi sotto). **Mai in produzione.** |
 
 ### Come funziona
