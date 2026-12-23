@@ -62,6 +62,8 @@ function sameText(a, b) {
 }
 
 export class Hub {
+  #saveScheduled = false;
+
   /**
    * @param {object} [opts]
    * @param {number} [opts.maxRooms]
@@ -71,8 +73,9 @@ export class Hub {
    * @param {() => number} [opts.seed] seme delle partite (per test riproducibili)
    * @param {boolean} [opts.debug] modalità di prova: una persona può controllare tutti i posti
    */
-  constructor({ maxRooms = 50, roomIdleMs = 12 * 3_600_000, createPassword = '', now = Date.now, seed, debug = false } = {}) {
+  constructor({ maxRooms = 50, roomIdleMs = 12 * 3_600_000, createPassword = '', now = Date.now, seed, debug = false, store = null } = {}) {
     this.debug = debug;
+    this.store = store; // opzionale: { load(), save(rooms) }, vedi store.js
     this.rooms = new Map(); // codice -> stanza
     this.maxRooms = maxRooms;
     this.roomIdleMs = roomIdleMs;
@@ -80,6 +83,58 @@ export class Hub {
     this.now = now;
     this.seed = seed ?? (() => randomInt(2 ** 31));
     this.failures = new Map(); // ip -> [timestamp]
+    if (store) this.#restore(store.load());
+  }
+
+  // ------------------------------------------------------------ persistenza
+
+  /** Stato salvabile delle stanze (solo JSON: niente connessioni). */
+  snapshot() {
+    return [...this.rooms.values()].map((room) => ({
+      code: room.code,
+      password: { salt: room.password.salt.toString('hex'), hash: room.password.hash.toString('hex') },
+      players: room.players.map(({ conn, ...p }) => p),
+      hostId: room.hostId,
+      sameParty: room.sameParty,
+      status: room.status,
+      game: room.game,
+      gameNumber: room.gameNumber,
+      debug: room.debug,
+      tableToken: room.tableToken,
+    }));
+  }
+
+  #restore(saved) {
+    for (const r of saved) {
+      try {
+        if (!r?.code || !Array.isArray(r.players) || !r.players.length || this.rooms.has(r.code)) continue;
+        this.rooms.set(r.code, {
+          ...r,
+          password: { salt: Buffer.from(r.password.salt, 'hex'), hash: Buffer.from(r.password.hash, 'hex') },
+          players: r.players.map((p) => ({ ...p, conn: null })),
+          debug: Boolean(r.debug && this.debug),
+          lastActivity: this.now(), // l'attesa prima della pulizia riparte dal riavvio
+          tables: new Set(),
+        });
+      } catch (err) {
+        console.error(`stanza ${r?.code} non ripristinabile, saltata`, err);
+      }
+    }
+  }
+
+  /** Salva subito (sincrono). Chiamato dopo ogni modifica e allo spegnimento. */
+  flush() {
+    this.#saveScheduled = false;
+    this.store?.save(this.snapshot());
+  }
+
+  // Più modifiche nello stesso ciclo (es. broadcast + chiusura) producono una sola scrittura.
+  #changed() {
+    if (!this.store || this.#saveScheduled) return;
+    this.#saveScheduled = true;
+    setImmediate(() => {
+      if (this.#saveScheduled) this.flush();
+    });
   }
 
   // ---------------------------------------------------------------- ingresso
@@ -498,6 +553,7 @@ export class Hub {
 
   #closeRoom(room) {
     this.rooms.delete(room.code);
+    this.#changed();
     for (const t of room.tables) {
       t.table = null;
       this.#send(t, { type: 'roomClosed' });
@@ -547,6 +603,7 @@ export class Hub {
 
   #broadcast(room) {
     if (!this.rooms.has(room.code)) return;
+    this.#changed();
     for (const p of room.players) if (p.conn) this.#send(p.conn, this.viewFor(room, p));
     const host = room.players.find((p) => p.id === room.hostId);
     if (room.debug && host?.conn) this.#send(host.conn, this.debugViewFor(room));

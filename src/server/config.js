@@ -26,6 +26,8 @@ export function loadConfig(env = process.env) {
     maxRooms: int('MAX_ROOMS', 50, env),
     // Una stanza senza nessuno connesso viene eliminata dopo questo tempo.
     roomIdleMs: int('ROOM_IDLE_MINUTES', 12 * 60, env) * 60_000,
+    // Cartella dove salvare le partite (rooms.json). Vuota = nessun salvataggio.
+    dataDir: env.DATA_DIR || '',
     publicDir: env.PUBLIC_DIR || new URL('../../public/', import.meta.url).pathname,
   };
 }
