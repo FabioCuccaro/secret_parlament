@@ -12,6 +12,8 @@ import { applyTheme, themeSwitcher } from './theme.js';
 import { buzz, keepAwake, turnKey } from './device.js';
 import { GAME_TABS, isGameTab, revealData } from './phone.js';
 
+import { bindReplayInput, createReplay, replayHandlers, replayHtml } from './replay.js';
+
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -22,6 +24,8 @@ let conn = 'connecting';
 let lastScreen = '';
 let botTimer = null;
 const ui = {
+  stats: null, // classifica tra amici (dal server)
+  statsKey: null,
   tab: 'join', // ingresso: join | create
   pick: null, // giocatore selezionato (nomina, poteri)
   card: null, // carta selezionata
@@ -38,6 +42,7 @@ const ui = {
   knowGame: null,
   autoBots: false,
   helpOpen: false,
+  replay: null, // replay a fine partita (createReplay), solo dopo la fine
 };
 
 applyTheme();
@@ -56,12 +61,20 @@ const client = connect({
       case 'state':
         onState(msg);
         break;
+      case 'stats':
+        ui.stats = msg;
+        break;
+      case 'replay':
+        ui.replay?.stop();
+        ui.replay = createReplay(msg, () => render(true));
+        break;
       case 'debugState':
         debugViews = msg.views;
         scheduleBots();
         break;
       case 'left':
         state = null;
+        closeReplay();
         break;
       case 'kicked':
         state = null;
@@ -112,6 +125,12 @@ function onState(msg) {
     }
   }
   ui.seenKnowledge = k.length;
+  // Classifica: la chiedo entrando in sala d'attesa e a fine partita.
+  const sk = `${msg.room.code}:${msg.room.gameNumber}:${msg.room.status}`;
+  if ((msg.room.status === 'lobby' || msg.room.status === 'finished') && sk !== ui.statsKey) {
+    ui.statsKey = sk;
+    send({ type: 'getStats' });
+  }
   // Extra del telefono: schermo acceso in partita, vibrazione quando tocca a te.
   keepAwake(msg.room.status === 'playing');
   const tk = turnKey(g, msg.you.id);
@@ -223,6 +242,8 @@ const handlers = {
   },
   start: () => send({ type: 'startGame' }),
   lobby: () => send({ type: 'returnToLobby' }),
+  replayOpen: () => send({ type: 'getReplay' }),
+  ...replayHandlers(() => ui.replay, () => closeReplay()),
   leave: () => {
     const go = () => {
       ui.menuOpen = false;
@@ -378,6 +399,13 @@ const handlers = {
   },
 };
 
+function closeReplay() {
+  ui.replay?.stop();
+  ui.replay = null;
+  render(true);
+}
+bindReplayInput($app, () => ui.replay);
+
 $app.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]');
   if (!el || el.disabled) return;
@@ -488,7 +516,12 @@ function render(force = false) {
   }
   lastScreen = screen;
   const scrollY = window.scrollY;
-  $app.innerHTML = (state ? roomScreen() : entryScreen()) + (ui.ask ? askOverlay() : '');
+  // Il replay esiste solo a partita finita: se la stanza torna in sala o riparte, si chiude da solo.
+  if (ui.replay && state?.room.status !== 'finished') {
+    ui.replay.stop();
+    ui.replay = null;
+  }
+  $app.innerHTML = ui.replay ? replayHtml(ui.replay, state.room) : (state ? roomScreen() : entryScreen()) + (ui.ask ? askOverlay() : '');
   if (state) window.scrollTo(0, scrollY);
   if (ui.reveal) ui.reveal.played = true; // le animazioni partono una volta sola, non a ogni ridisegno
   if (ui.holding) document.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-revealed'));
@@ -642,6 +675,7 @@ function lobbyScreen() {
         <ol class="players">${rows}</ol>
       </div>
       ${houseRuleCard()}
+      ${statsCard()}
       <div class="card card-emblems">
         <div class="card-head"><span class="label">Il tuo simbolo</span></div>
         <div class="emblems">${EMBLEMS.map((e) => {
@@ -975,6 +1009,24 @@ function electionLine() {
   return ` Governo eletto con ${ja} Ja e ${v.length - ja} Nein.`;
 }
 
+function statsCard() {
+  const st = ui.stats;
+  if (!st || !st.total) return `<div class="card"><div class="label">Classifica tra amici</div><p class="small">Nessuna partita finita ancora: la classifica parte dalla prima.</p></div>`;
+  const rows = st.leaderboard
+    .map(
+      (r, i) => `<tr><td>${i + 1}</td><th scope="row">${esc(r.name)}</th><td>${r.wins}/${r.games}</td><td>${Math.round((100 * r.wins) / r.games)}%</td><td>${r.winsLiberal}/${r.asLiberal}</td><td>${r.winsFascist}/${r.asFascist}</td><td>${r.winsHitler}/${r.asHitler}</td></tr>`,
+    )
+    .join('');
+  const last = st.recent[0];
+  return `<div class="card stats-card">
+    <div class="card-head"><span class="label">Classifica tra amici</span><span class="count">${st.total} ${st.total === 1 ? 'partita' : 'partite'}</span></div>
+    <div class="stats-scroll"><table class="stats-table">
+      <thead><tr><th></th><th scope="col">Nome</th><th scope="col">Vinte</th><th scope="col">%</th><th scope="col">Lib.</th><th scope="col">Fasc.</th><th scope="col">Hitler</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <p class="small">Liberali ${st.liberalWins} – Fascisti ${st.fascistWins}. Ultima: vincono i ${last.winner === 'liberal' ? 'Liberali' : 'Fascisti'}, Hitler era ${esc(last.hitler ?? '?')}. Ti riconosco dal nome: usa sempre lo stesso.</p>
+  </div>`;
+}
+
 function gameOverPanel() {
   const { game, room, you } = state;
   const nameOf = makeNameOf(room);
@@ -993,6 +1045,8 @@ function gameOverPanel() {
       <p class="lead">${WIN_REASON[w.reason]} ${mine}</p>
     </div>
     <div class="card"><div class="label">Tutti i ruoli</div><ol class="players">${rows}</ol></div>
+    ${statsCard()}
+    ${room.hasReplay ? '<button type="button" class="btn btn-ghost" data-act="replayOpen">Rivedi la partita turno per turno</button>' : ''}
     ${
       you.isHost
         ? `<div class="row2"><button type="button" class="btn btn-primary" data-act="start">Nuova partita</button><button type="button" class="btn btn-ghost" data-act="lobby">Torna alla sala</button></div>`

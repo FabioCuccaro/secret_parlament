@@ -7,6 +7,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { Hub } from './hub.js';
 import { FileStore } from './store.js';
+import { StatsStore } from './stats.js';
 import { parseMessage } from './protocol.js';
 
 const MIME = {
@@ -98,6 +99,7 @@ export function createAppServer(config, hubOptions = {}) {
     createPassword: config.createPassword,
     debug: config.debug,
     store: config.dataDir ? new FileStore(config.dataDir) : null,
+    stats: new StatsStore(config.dataDir),
     ...hubOptions,
   });
 

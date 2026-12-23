@@ -78,6 +78,7 @@ const ERRORS = {
   name_taken: 'Questo nome è già usato da un giocatore connesso.',
   room_full: 'La stanza è piena (massimo 10).',
   not_in_room: 'Non sei in una stanza.',
+  replay_unavailable: 'Il replay è disponibile solo a partita finita.',
   not_absent: 'Il giocatore non è offline da abbastanza tempo.',
   not_waiting: 'Ora non si aspetta una mossa da questo giocatore.',
   cannot_force: 'Questa mossa non si può decidere a caso: aspetta il giocatore o torna alla sala d’attesa.',

@@ -14,11 +14,14 @@ import {
   RuleError,
   applyAction,
   availableActions,
+  buildReplay,
   createGame,
   getPlayerView,
   getPublicView,
+  makeRecord,
 } from '../engine/index.js';
 import { EMBLEMS, ProtocolError, cleanAction, cleanCode, cleanEmblem, cleanName, cleanPassword, cleanPlayerId, cleanToken } from './protocol.js';
+import { StatsStore, buildRecord } from './stats.js';
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // niente I e O, si confondono
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -81,7 +84,8 @@ export class Hub {
    * @param {() => number} [opts.seed] seme delle partite (per test riproducibili)
    * @param {boolean} [opts.debug] modalità di prova: una persona può controllare tutti i posti
    */
-  constructor({ maxRooms = 50, roomIdleMs = 12 * 3_600_000, createPassword = '', now = Date.now, seed, debug = false, store = null } = {}) {
+  constructor({ maxRooms = 50, roomIdleMs = 12 * 3_600_000, createPassword = '', now = Date.now, seed, debug = false, store = null, stats = null } = {}) {
+    this.stats = stats ?? new StatsStore(); // storico partite (in memoria se non data)
     this.debug = debug;
     this.store = store; // opzionale: { load(), save(rooms) }, vedi store.js
     this.rooms = new Map(); // codice -> stanza
@@ -106,6 +110,7 @@ export class Hub {
       sameParty: room.sameParty,
       status: room.status,
       game: room.game,
+      record: room.record ?? null,
       gameNumber: room.gameNumber,
       debug: room.debug,
       tableToken: room.tableToken,
@@ -246,10 +251,14 @@ export class Hub {
         return this.#send(conn, { type: 'left' });
       case 'ping':
         return this.#send(conn, { type: 'pong' });
+      case 'getReplay':
+        if (conn.table && !conn.session) return this.#sendReplay(conn, this.rooms.get(conn.table));
     }
     const { room, player } = this.#current(conn);
     room.lastActivity = this.now();
     switch (msg.type) {
+      case 'getStats':
+        return this.#send(conn, { type: 'stats', ...this.stats.summary() });
       case 'leave':
         return this.#leave(room, player);
       case 'kick':
@@ -270,6 +279,8 @@ export class Hub {
         return this.#returnToLobby(room, player);
       case 'forceMove':
         return this.#forceMove(room, player, msg);
+      case 'getReplay':
+        return this.#sendReplay(conn, room);
       case 'action':
         return this.#action(room, player, msg);
       case 'debugAddPlayers':
@@ -304,6 +315,7 @@ export class Hub {
       sameParty: null,
       status: STATUS.LOBBY,
       game: null,
+      record: null,
       gameNumber: 0,
       debug: this.debug && msg.debug === true,
       lastActivity: this.now(),
@@ -513,11 +525,9 @@ export class Hub {
       fail('invalid_player_count', `servono da ${MIN_PLAYERS} a ${MAX_PLAYERS} giocatori (ora ${n})`);
     }
     if (!room.players.every((p) => p.ready)) fail('not_ready', 'non tutti i giocatori sono pronti');
-    room.game = createGame({
-      playerIds: room.players.map((p) => p.id),
-      seed: this.seed(),
-      sameParty: room.sameParty ?? undefined,
-    });
+    const params = { playerIds: room.players.map((p) => p.id), seed: this.seed(), sameParty: room.sameParty ?? undefined };
+    room.game = createGame(params);
+    room.record = makeRecord(params); // serve al replay a fine partita; non esce finché si gioca
     room.status = STATUS.SETUP;
     room.gameNumber += 1;
     for (const p of room.players) p.ack = p.bot;
@@ -549,6 +559,7 @@ export class Hub {
     }
     room.status = STATUS.LOBBY;
     room.game = null;
+    room.record = null;
     for (const p of room.players) {
       p.ready = p.bot;
       p.ack = false;
@@ -612,10 +623,29 @@ export class Hub {
   }
 
   #apply(room, action, { notice } = {}) {
+    const wasOver = room.game.phase === PHASE.GAME_OVER;
     room.game = applyAction(room.game, action); // lancia RuleError se non valida
-    if (room.game.phase === PHASE.GAME_OVER) room.status = STATUS.FINISHED;
+    room.record?.actions.push(action);
+    if (room.game.phase === PHASE.GAME_OVER) {
+      room.status = STATUS.FINISHED;
+      // Le partite di prova (posti finti) non entrano in classifica.
+      if (!wasOver && !room.debug && !room.players.some((p) => p.bot)) {
+        this.stats.add(buildRecord(room.game, room.players, { at: this.now(), roomCode: room.code }));
+      }
+    }
     if (notice) this.#notify(room, notice);
     this.#broadcast(room);
+  }
+
+  /**
+   * Replay: i fotogrammi contengono ruoli e carte, quindi si inviano solo a partita
+   * finita (e solo a chi è in stanza o guarda il tavolo). Prima: errore.
+   */
+  #sendReplay(conn, room) {
+    if (!room || room.status !== STATUS.FINISHED || room.game?.phase !== PHASE.GAME_OVER || !room.record) {
+      fail('replay_unavailable', 'il replay è disponibile solo a partita finita');
+    }
+    this.#send(conn, { type: 'replay', gameNumber: room.gameNumber, ...buildReplay(room.record) });
   }
 
   // ------------------------------------------------- modalità di prova (debug)
@@ -676,6 +706,7 @@ export class Hub {
       status: room.status,
       hostId: room.hostId,
       gameNumber: room.gameNumber,
+      hasReplay: room.status === STATUS.FINISHED && Boolean(room.record),
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
       players: room.players.map((p) => ({
