@@ -1499,3 +1499,194 @@ details.card > summary {
 
 .stuck { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .stuck .small { flex-basis: 100%; margin: 0; }
+
+/* ------------------------------------------- telefono: schede e rivelazione */
+.gametabs {
+  display: none;
+}
+@media (max-width: 999px) {
+  .screen-game {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .game-cols[data-tab='act'] .col-board,
+  .game-cols[data-tab='act'] .col-people,
+  .game-cols[data-tab='board'] .col-act,
+  .game-cols[data-tab='board'] .col-people,
+  .game-cols[data-tab='people'] .col-act,
+  .game-cols[data-tab='people'] .col-board {
+    display: none;
+  }
+  .game-cols[data-tab='board'] .board .slots {
+    gap: 8px;
+  }
+  .gametabs {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    background: var(--surface);
+    border-top: 2px solid var(--ink);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .gametab {
+    flex: 1;
+    position: relative;
+    min-height: 56px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-label);
+    font-size: 12px;
+    letter-spacing: var(--label-spacing);
+    text-transform: uppercase;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .gametab.is-on {
+    background: var(--btn-bg);
+    color: var(--btn-ink);
+  }
+  .gametab-dot {
+    position: absolute;
+    top: 10px;
+    right: calc(50% - 46px);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--fas);
+    border: 2px solid var(--surface);
+  }
+}
+
+.overlay-reveal {
+  align-items: center;
+  cursor: pointer;
+}
+.sheet-reveal {
+  border-radius: var(--radius);
+  max-width: 560px;
+  width: calc(100% - 24px);
+  align-items: stretch;
+}
+.rv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 10px;
+}
+.rv {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  perspective: 600px;
+}
+.rv-card {
+  position: relative;
+  width: 100%;
+  max-width: 84px;
+  aspect-ratio: 3 / 4;
+  transform-style: preserve-3d;
+  animation: rv-flip 0.6s var(--d, 0s) both;
+}
+.rv-card > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+  border: 3px double var(--ink);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+.rv-back {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.rv-front {
+  transform: rotateY(180deg);
+}
+.rv-ja {
+  background: var(--ballot-ja-bg);
+  color: var(--ballot-ja-ink);
+}
+.rv-nein {
+  background: var(--ballot-nein-bg);
+  color: var(--ballot-nein-ink);
+}
+.rv-name {
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rv-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  animation: rv-pop 0.4s var(--d, 0s) both;
+}
+.rv-verdict b {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: var(--display-weight);
+  text-transform: uppercase;
+  line-height: 1;
+}
+.rv-verdict-yes {
+  background: var(--lib);
+  color: var(--on-lib);
+}
+.rv-verdict-no {
+  background: var(--fas);
+  color: var(--on-fas);
+}
+@keyframes rv-flip {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+@keyframes rv-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-card {
+    animation: none;
+    transform: rotateY(180deg);
+  }
+  .rv-verdict {
+    animation: none;
+  }
+}
+
+/* Barra in alto stretta: niente nome e etichetta, così non esce dallo schermo del telefono. */
+@media (max-width: 520px) {
+  .topbar .brand,
+  .topbar-left .label {
+    display: none;
+  }
+  .topbar-left,
+  .topbar-right {
+    min-width: 0;
+    gap: 6px;
+  }
+  .topbar .chip {
+    white-space: nowrap;
+  }
+}
+.overlay-reveal.is-done .rv-card {
+  animation: none;
+  transform: rotateY(180deg);
+}
+.overlay-reveal.is-done .rv-verdict {
+  animation: none;
+}
