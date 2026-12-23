@@ -6,6 +6,7 @@ import { ATTRIBUTION, avatar, esc, lastVotes, logHtml, makeNameOf, miniBallot, p
 import { ROLE_NAME, WIN_REASON, errorText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
 import { applyTheme, themeSwitcher } from './theme.js';
+import { bindReplayInput, createReplay, replayHtml } from './replay.js';
 
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
@@ -13,6 +14,7 @@ let view = null;
 let conn = 'connecting';
 let formShown = false;
 let debugMode = false;
+let replay = null; // replay a fine partita
 const HISTORY_KEY = 'secretParlament.tableHistory';
 function showHistory() {
   try {
@@ -33,8 +35,13 @@ const client = connect({
   onMessage(msg) {
     if (msg.type === 'error') toast(errorText(msg.code, msg.message));
     if (msg.type === 'table') view = msg;
+    if (msg.type === 'replay') {
+      replay?.stop();
+      replay = createReplay(msg, render);
+    }
     if (msg.type === 'roomClosed' || msg.type === 'left') {
       view = null;
+      closeReplay();
       toast('La stanza è stata chiusa.');
     }
     if (msg.type === 'error' && msg.code === 'invalid_session') view = null;
@@ -74,11 +81,40 @@ $app.addEventListener('click', (ev) => {
     render();
   }
   if (el.dataset.act === 'resume') client.resume(savedSession('device', 'secretParlament.table'));
+  const rpAct = {
+    replayOpen: () => client.send({ type: 'getReplay' }),
+    rpClose: () => closeReplay(),
+    rpPrev: () => replay?.step(-1),
+    rpNext: () => replay?.step(1),
+    rpFirst: () => replay?.go(0),
+    rpLast: () => replay?.go(Infinity),
+    rpRoundPrev: () => replay?.round(-1),
+    rpRoundNext: () => replay?.round(1),
+    rpAuto: () => replay?.toggleAuto(),
+  }[el.dataset.act];
+  if (rpAct) rpAct();
   if (el.dataset.act === 'unwatch') client.send({ type: 'unwatch' });
   if (el.dataset.act === 'fullscreen') document.documentElement.requestFullscreen?.();
 });
 
+function closeReplay() {
+  replay?.stop();
+  replay = null;
+  render();
+}
+bindReplayInput($app, () => replay);
+
 function render() {
+  // Il replay esiste solo a partita finita: se la stanza riparte, si chiude da solo.
+  if (replay && view?.room?.status !== 'finished') {
+    replay.stop();
+    replay = null;
+  }
+  if (replay) {
+    formShown = false;
+    $app.innerHTML = replayHtml(replay, view.room);
+    return;
+  }
   if (!view) {
     if (formShown) return; // non cancellare ciò che si sta scrivendo
     formShown = true;
@@ -245,7 +281,8 @@ function nowPanel() {
     const w = game.winner;
     return `<div class="card now winner winner-${w.party}"><div class="label">Fine partita</div>
       <h2 class="display">${roleIcon(w.party, 34)} Vincono i ${w.party === 'liberal' ? 'Liberali' : 'Fascisti'}</h2>
-      <p class="lead">${WIN_REASON[w.reason]} Tutti i ruoli sono ora scoperti.</p></div>`;
+      <p class="lead">${WIN_REASON[w.reason]} Tutti i ruoli sono ora scoperti.</p>
+      ${room.hasReplay ? '<button type="button" class="btn btn-primary btn-sm" data-act="replayOpen">Rivedi la partita turno per turno</button>' : ''}</div>`;
   }
   const s = publicStatus(game, room);
   const ev = lastVotes(game);

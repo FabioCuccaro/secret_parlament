@@ -1,0 +1,99 @@
+/* Replay a fine partita (telefono e tavolo). Usa solo le variabili dei temi. */
+.rp {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.rp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.rp-now {
+  border-left: 6px solid var(--ink);
+}
+.rp-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 16px;
+}
+.rp-end {
+  margin: 0;
+}
+.rp-liberal {
+  color: var(--lib);
+}
+.rp-fascist {
+  color: var(--fas);
+}
+.rp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rp-controls .btn {
+  flex: 1 1 auto;
+}
+.rp-slider {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--ink);
+}
+.rp-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.rp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .rp-cols {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+.rp-players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rp-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.rp-player.is-gov {
+  border-color: var(--ink);
+}
+.rp-player.is-dead {
+  opacity: 0.6;
+}
+.rp-name {
+  font-weight: 600;
+  margin-right: auto;
+}
+.rp-tiles {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

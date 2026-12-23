@@ -92,7 +92,7 @@ Un solo processo Node serve i file del client (`public/`) e il WebSocket su `/ws
 
 ### Protocollo (JSON su `/ws`)
 
-Client → server: `createRoom {name, password, createPassword?, debug?}`, `joinRoom {code, password, name}`, `resume {code, token}`, `leave`, `kick {playerId}`, `startGame`, `returnToLobby`, `forceMove {playerId}`, `action {action: {type, ...}}` (vedi tabella azioni), `watchRoom {code, password}` oppure `watchRoom {code, token}` (schermo tavolo), `unwatch`, `ping`.
+Client → server: `createRoom {name, password, createPassword?, debug?}`, `joinRoom {code, password, name}`, `resume {code, token}`, `leave`, `kick {playerId}`, `startGame`, `returnToLobby`, `forceMove {playerId}`, `action {action: {type, ...}}` (vedi tabella azioni), `watchRoom {code, password}` oppure `watchRoom {code, token}` (schermo tavolo), `unwatch`, `getReplay`, `ping`.
 
 Server → client: `joined {code, token, playerId}`, `state {room, you, game}` (a ogni cambiamento), `watching {code, token}` e `table {room, game}` (schermo tavolo, `game` = `getPublicView`), `roomClosed`, `error {code, message}`, `left`, `kicked`, `replaced` (il posto è stato aperto altrove), `pong`. I codici di errore sono stabili e in inglese, la UI li tradurrà.
 
@@ -128,6 +128,8 @@ Ogni giocatore ha un sigillo (12 simboli originali, `public/js/emblems.js`; colo
 
 1. **Sala d'attesa** (`status: lobby`): ognuno sceglie il simbolo e preme "Sono pronto" (`setReady {ready}`).
 2. **Ruoli** (`status: setup`): quando tutti sono pronti l'host preme `startGame` (distribuisce ruoli e partiti). Ognuno vede il proprio e conferma con `confirmRole`. L'host può annullare con `returnToLobby`.
+
+**Replay.** Il motore è deterministico: il server tiene per ogni partita `room.record` (giocatori, seme, regola della casa e lista delle azioni applicate, comprese le mosse forzate) e lo salva con le stanze. Il record non è mai in nessuna vista. Solo a partita finita `getReplay` (giocatori della stanza e schermi tavolo) risponde con `replay {frames, log, winner, gameNumber}`, ottenuto rigiocando il record con `buildReplay` (`src/engine/replay.js`): ogni fotogramma ha vista pubblica con ruoli svelati, carte in mano e voti. Prima della fine risponde l'errore `replay_unavailable`; `room.hasReplay` dice alla UI se mostrare il pulsante. Il record sparisce con `returnToLobby`; le stanze salvate prima di questa funzione non hanno replay.
 
 **Giocatori assenti.** Se l'host resta offline 60 s, il ruolo passa al primo giocatore connesso (`notice host_changed`). Chi è offline da 45 s risulta `canForce` e l'host può usare `forceMove`: in fase ruoli segna il ruolo come visto, in partita il server gioca una mossa neutra e legale (voto Nein, carte a caso, nessun veto; mai un'esecuzione) e avvisa tutti con `notice forced`. Se la partita resta bloccata, con un assente da 45 s l'host può usare `returnToLobby` anche a partita in corso. Chi ha perso il telefono rientra con lo stesso nome, codice e password.
 3. **Si gioca** (`status: playing`): quando tutti hanno confermato l'host manda `beginGame`. Le azioni di gioco sono rifiutate (`no_game`) prima di questo momento.
