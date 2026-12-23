@@ -172,12 +172,15 @@ export function createAppServer(config, hubOptions = {}) {
     }
   }, HEARTBEAT_MS);
   const sweeper = setInterval(() => hub.sweep(), 60_000);
+  const ticker = setInterval(() => hub.tick(), 5_000);
+  ticker.unref();
   heartbeat.unref();
   sweeper.unref();
 
   async function close() {
     clearInterval(heartbeat);
     clearInterval(sweeper);
+    clearInterval(ticker);
     for (const ws of wss.clients) ws.terminate();
     wss.close();
     hub.flush();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { FAIL_LIMIT, STATUS } from '../../src/server/hub.js';
+import { FAIL_LIMIT, FORCE_AFTER_MS, HOST_GRACE_MS, STATUS } from '../../src/server/hub.js';
 import { fakeConn, makeHub, roomWith, startPlaying } from './helpers.js';
 
 describe('stanze', () => {
@@ -285,5 +285,118 @@ describe('riconnessione', () => {
     const back = fakeConn();
     hub.handle(back, { type: 'resume', code, token });
     assert.ok(back.last('state').game);
+  });
+});
+
+describe('giocatori assenti e host', () => {
+  it('passa l’host al primo giocatore connesso dopo il periodo di tolleranza', () => {
+    const hub = makeHub();
+    const { conns, room } = roomWith(hub, 3);
+    hub.disconnect(conns[0]);
+    hub.advance(HOST_GRACE_MS - 1000);
+    hub.tick();
+    assert.equal(room.hostId, room.players[0].id);
+    hub.advance(1000);
+    hub.tick();
+    assert.equal(room.hostId, room.players[1].id);
+    assert.equal(conns[1].last('state').you.isHost, true);
+    assert.equal(conns[1].sent.some((m) => m.type === 'notice' && m.code === 'host_changed'), true);
+    // chi rientra non riprende il ruolo
+    const back = fakeConn();
+    hub.handle(back, { type: 'joinRoom', code: room.code, password: 'segreta', name: 'Giocatore 1' });
+    assert.equal(back.last('state').you.isHost, false);
+  });
+
+  it('non cambia host se la riconnessione avviene in tempo', () => {
+    const hub = makeHub();
+    const { conns, room } = roomWith(hub, 2);
+    hub.disconnect(conns[0]);
+    hub.advance(HOST_GRACE_MS - 1);
+    hub.handle(fakeConn(), { type: 'joinRoom', code: room.code, password: 'segreta', name: 'Giocatore 1' });
+    hub.advance(HOST_GRACE_MS);
+    hub.tick();
+    assert.equal(room.hostId, room.players[0].id);
+  });
+
+  function playing(n = 5) {
+    const hub = makeHub();
+    const r = roomWith(hub, n);
+    startPlaying(hub, r.host, r.conns);
+    return { hub, ...r };
+  }
+
+  it('l’host non può forzare chi è online o offline da poco', () => {
+    const { hub, host, conns, room } = playing();
+    const id = room.players[1].id;
+    hub.handle(host, { type: 'forceMove', playerId: id });
+    assert.equal(host.last().code, 'not_absent');
+    hub.disconnect(conns[1]);
+    hub.advance(FORCE_AFTER_MS - 1);
+    hub.handle(host, { type: 'forceMove', playerId: id });
+    assert.equal(host.last().code, 'not_absent');
+    hub.handle(conns[2], { type: 'forceMove', playerId: id });
+    assert.equal(conns[2].last().code, 'not_host');
+  });
+
+  it('segnala canForce agli altri dopo il tempo e gioca una mossa neutra al posto dell’assente', () => {
+    const { hub, host, conns, room } = playing();
+    const pres = room.game.presidentId;
+    const idx = room.players.findIndex((p) => p.id === pres);
+    // il Presidente sparisce (se è l'host, il test usa un altro giocatore come host dopo il passaggio)
+    hub.disconnect(conns[idx]);
+    hub.advance(HOST_GRACE_MS);
+    hub.tick();
+    const hostConn = conns[room.players.findIndex((p) => p.id === room.hostId)];
+    const view = hostConn.last('state');
+    assert.equal(view.room.players[idx].canForce, true);
+    assert.equal(view.room.players[idx].connected, false);
+    hostConn.clear();
+    hub.handle(hostConn, { type: 'forceMove', playerId: pres });
+    assert.equal(hostConn.last('error'), undefined);
+    assert.equal(room.game.phase, 'election');
+    assert.equal(hostConn.sent.some((m) => m.type === 'notice' && m.code === 'forced' && m.playerId === pres), true);
+  });
+
+  it('vota Nein per l’assente e non rivela nulla di segreto', () => {
+    const { hub, conns, room } = playing();
+    const absent = room.players[4];
+    const pres = room.players.find((p) => p.id === room.game.presidentId);
+    const nominee = room.players.find((p) => p.id !== pres.id && p !== absent);
+    hub.handle(conns[room.players.indexOf(pres)], { type: 'action', action: { type: 'nominate', targetId: nominee.id } });
+    const absentIdx = room.players.indexOf(absent);
+    if (absent === pres || absent === nominee) return; // caso non rilevante con questo seme
+    hub.disconnect(conns[absentIdx]);
+    hub.advance(HOST_GRACE_MS);
+    hub.tick();
+    const hostConn = conns[room.players.findIndex((p) => p.id === room.hostId)];
+    hub.handle(hostConn, { type: 'forceMove', playerId: absent.id });
+    assert.equal(room.game.votes[absent.id], false);
+    for (const m of hostConn.sent) assert.equal(JSON.stringify(m).includes('"hand"'), false);
+  });
+
+  it('con partita bloccata l’host può tornare alla sala solo se qualcuno è assente da un po’', () => {
+    const { hub, host, conns, room } = playing();
+    hub.handle(host, { type: 'returnToLobby' });
+    assert.equal(host.last().code, 'game_in_progress');
+    hub.disconnect(conns[3]);
+    hub.advance(FORCE_AFTER_MS);
+    hub.handle(host, { type: 'returnToLobby' });
+    assert.equal(room.status, STATUS.LOBBY);
+    assert.equal(room.game, null);
+  });
+
+  it('in fase ruoli l’host può saltare chi è offline', () => {
+    const hub = makeHub();
+    const { host, conns, room } = roomWith(hub, 5);
+    for (const c of conns) hub.handle(c, { type: 'setReady', ready: true });
+    hub.handle(host, { type: 'startGame' });
+    for (const c of conns.slice(0, 4)) hub.handle(c, { type: 'confirmRole' });
+    hub.disconnect(conns[4]);
+    hub.advance(FORCE_AFTER_MS);
+    hub.handle(host, { type: 'beginGame' });
+    assert.equal(host.last().code, 'not_confirmed');
+    hub.handle(host, { type: 'forceMove', playerId: room.players[4].id });
+    hub.handle(host, { type: 'beginGame' });
+    assert.equal(room.status, STATUS.PLAYING);
   });
 });

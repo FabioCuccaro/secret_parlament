@@ -92,7 +92,7 @@ Un solo processo Node serve i file del client (`public/`) e il WebSocket su `/ws
 
 ### Protocollo (JSON su `/ws`)
 
-Client → server: `createRoom {name, password, createPassword?, debug?}`, `joinRoom {code, password, name}`, `resume {code, token}`, `leave`, `kick {playerId}`, `startGame`, `returnToLobby`, `action {action: {type, ...}}` (vedi tabella azioni), `watchRoom {code, password}` oppure `watchRoom {code, token}` (schermo tavolo), `unwatch`, `ping`.
+Client → server: `createRoom {name, password, createPassword?, debug?}`, `joinRoom {code, password, name}`, `resume {code, token}`, `leave`, `kick {playerId}`, `startGame`, `returnToLobby`, `forceMove {playerId}`, `action {action: {type, ...}}` (vedi tabella azioni), `watchRoom {code, password}` oppure `watchRoom {code, token}` (schermo tavolo), `unwatch`, `ping`.
 
 Server → client: `joined {code, token, playerId}`, `state {room, you, game}` (a ogni cambiamento), `watching {code, token}` e `table {room, game}` (schermo tavolo, `game` = `getPublicView`), `roomClosed`, `error {code, message}`, `left`, `kicked`, `replaced` (il posto è stato aperto altrove), `pong`. I codici di errore sono stabili e in inglese, la UI li tradurrà.
 
@@ -128,6 +128,8 @@ Ogni giocatore ha un sigillo (12 simboli originali, `public/js/emblems.js`; colo
 
 1. **Sala d'attesa** (`status: lobby`): ognuno sceglie il simbolo e preme "Sono pronto" (`setReady {ready}`).
 2. **Ruoli** (`status: setup`): quando tutti sono pronti l'host preme `startGame` (distribuisce ruoli e partiti). Ognuno vede il proprio e conferma con `confirmRole`. L'host può annullare con `returnToLobby`.
+
+**Giocatori assenti.** Se l'host resta offline 60 s, il ruolo passa al primo giocatore connesso (`notice host_changed`). Chi è offline da 45 s risulta `canForce` e l'host può usare `forceMove`: in fase ruoli segna il ruolo come visto, in partita il server gioca una mossa neutra e legale (voto Nein, carte a caso, nessun veto; mai un'esecuzione) e avvisa tutti con `notice forced`. Se la partita resta bloccata, con un assente da 45 s l'host può usare `returnToLobby` anche a partita in corso. Chi ha perso il telefono rientra con lo stesso nome, codice e password.
 3. **Si gioca** (`status: playing`): quando tutti hanno confermato l'host manda `beginGame`. Le azioni di gioco sono rifiutate (`no_game`) prima di questo momento.
 
 In `room.players[]` compaiono `ready` e `ack`. I giocatori di prova (debug) sono sempre pronti e confermati. Il tavolo mostra i checkpoint ma, in questa fase, non riceve la vista di gioco.
