@@ -119,7 +119,7 @@ export class Hub {
         this.rooms.set(r.code, {
           ...r,
           password: { salt: Buffer.from(r.password.salt, 'hex'), hash: Buffer.from(r.password.hash, 'hex') },
-          players: r.players.map((p) => ({ ...p, conn: null })),
+          players: r.players.map((p) => ({ ...p, conn: null, offlineSince: this.now(), forceNotified: false })),
           debug: Boolean(r.debug && this.debug),
           lastActivity: this.now(), // l'attesa prima della pulizia riparte dal riavvio
           tables: new Set(),
