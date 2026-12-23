@@ -21,6 +21,7 @@ import {
   makeRecord,
 } from '../engine/index.js';
 import { EMBLEMS, ProtocolError, cleanAction, cleanCode, cleanEmblem, cleanName, cleanPassword, cleanPlayerId, cleanToken } from './protocol.js';
+import { StatsStore, buildRecord } from './stats.js';
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // niente I e O, si confondono
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -83,7 +84,8 @@ export class Hub {
    * @param {() => number} [opts.seed] seme delle partite (per test riproducibili)
    * @param {boolean} [opts.debug] modalità di prova: una persona può controllare tutti i posti
    */
-  constructor({ maxRooms = 50, roomIdleMs = 12 * 3_600_000, createPassword = '', now = Date.now, seed, debug = false, store = null } = {}) {
+  constructor({ maxRooms = 50, roomIdleMs = 12 * 3_600_000, createPassword = '', now = Date.now, seed, debug = false, store = null, stats = null } = {}) {
+    this.stats = stats ?? new StatsStore(); // storico partite (in memoria se non data)
     this.debug = debug;
     this.store = store; // opzionale: { load(), save(rooms) }, vedi store.js
     this.rooms = new Map(); // codice -> stanza
@@ -255,6 +257,8 @@ export class Hub {
     const { room, player } = this.#current(conn);
     room.lastActivity = this.now();
     switch (msg.type) {
+      case 'getStats':
+        return this.#send(conn, { type: 'stats', ...this.stats.summary() });
       case 'leave':
         return this.#leave(room, player);
       case 'kick':
@@ -619,9 +623,16 @@ export class Hub {
   }
 
   #apply(room, action, { notice } = {}) {
+    const wasOver = room.game.phase === PHASE.GAME_OVER;
     room.game = applyAction(room.game, action); // lancia RuleError se non valida
     room.record?.actions.push(action);
-    if (room.game.phase === PHASE.GAME_OVER) room.status = STATUS.FINISHED;
+    if (room.game.phase === PHASE.GAME_OVER) {
+      room.status = STATUS.FINISHED;
+      // Le partite di prova (posti finti) non entrano in classifica.
+      if (!wasOver && !room.debug && !room.players.some((p) => p.bot)) {
+        this.stats.add(buildRecord(room.game, room.players, { at: this.now(), roomCode: room.code }));
+      }
+    }
     if (notice) this.#notify(room, notice);
     this.#broadcast(room);
   }
