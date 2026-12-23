@@ -61,6 +61,9 @@ const client = connect({
         state = null;
         ui.notice = 'L’host ti ha tolto dalla stanza.';
         break;
+      case 'notice':
+        toast(noticeText(msg));
+        return;
       case 'replaced':
         state = null;
         ui.notice = 'Il tuo posto è stato aperto in un’altra scheda o su un altro dispositivo. Questa pagina si è scollegata.';
@@ -147,6 +150,12 @@ function send(msg) {
 }
 const act = (action) => send({ type: 'action', action });
 
+function noticeText(msg) {
+  const name = state?.room ? makeNameOf(state.room)(msg.playerId) : '';
+  if (msg.code === 'host_changed') return msg.playerId === state?.you?.id ? 'Ora sei tu l’host (il precedente era offline).' : `${name} è il nuovo host (il precedente era offline).`;
+  return `Mossa automatica al posto di ${name}, che era offline.`;
+}
+
 function toast(text) {
   $toast.textContent = text;
   $toast.hidden = false;
@@ -199,7 +208,8 @@ const handlers = {
   confirmRole: () => send({ type: 'confirmRole' }),
   begin: () => send({ type: 'beginGame' }),
   backToLobby: () => {
-    ask({ title: 'Tornare alla sala d’attesa?', text: 'I ruoli verranno rimescolati e distribuiti di nuovo.', ok: 'Annulla e rimescola' }, () => send({ type: 'returnToLobby' }));
+    const playing = state.room.status === 'playing';
+    ask({ title: 'Tornare alla sala d’attesa?', text: playing ? 'La partita in corso viene annullata. Si riparte dalla sala, con ruoli nuovi.' : 'I ruoli verranno rimescolati e distribuiti di nuovo.', ok: playing ? 'Annulla la partita' : 'Annulla e rimescola', danger: playing }, () => send({ type: 'returnToLobby' }));
   },
   // Regola della casa: tocca due giocatori; il secondo tocco conferma la coppia, un altro tocco la annulla.
   pairToggle: (el) => {
@@ -219,6 +229,22 @@ const handlers = {
     send({ type: 'setSameParty', playerIds: [first, id] });
   },
   emblem: (el) => send({ type: 'setEmblem', emblem: el.dataset.e }),
+  force: (el) => {
+    const id = el.dataset.id;
+    const name = makeNameOf(state.room)(id);
+    const setup = state.room.status === 'setup';
+    ask(
+      {
+        title: setup ? `Saltare ${name}?` : `Giocare al posto di ${name}?`,
+        text: setup
+          ? 'Non aspettiamo più che veda il ruolo: lo vedrà quando rientra.'
+          : 'Il server gioca una mossa neutra: voto Nein, carte scelte a caso, nessun veto. Nessuna informazione segreta viene rivelata. Tutti vedranno l’avviso.',
+        ok: 'Procedi',
+        who: id,
+      },
+      () => send({ type: 'forceMove', playerId: id }),
+    );
+  },
   kick: (el) => {
     const name = makeNameOf(state.room)(el.dataset.id);
     const id = el.dataset.id;
@@ -605,7 +631,7 @@ function setupScreen() {
   const done = room.players.filter((p) => p.ack).length;
   const all = done === room.players.length;
   const list = room.players
-    .map((p) => `<li class="pl">${avatar(room, p.id)}<span class="pl-main"><span class="pl-name">${esc(p.name)}</span></span>${p.ack ? `<span class="badge badge-strong">${icon.check(12)} ha visto</span>` : '<span class="badge badge-muted">non ancora</span>'}</li>`)
+    .map((p) => `<li class="pl">${avatar(room, p.id)}<span class="pl-main"><span class="pl-name">${esc(p.name)}</span></span>${p.ack ? `<span class="badge badge-strong">${icon.check(12)} ha visto</span>` : `<span class="badge badge-muted">${p.connected ? 'non ancora' : 'offline'}</span>`}${state.you.isHost && p.canForce && !p.ack ? `<button type="button" class="btn btn-ghost btn-sm" data-act="force" data-id="${esc(p.id)}">Salta</button>` : ''}</li>`)
     .join('');
   return `<main class="screen screen-wide screen-setup">
     ${topBar()}
@@ -707,7 +733,7 @@ function gameScreen() {
       <div class="col col-act">
         ${me && !me.alive && game.phase !== 'game_over' ? `<div class="notice notice-dead">${icon.skull(18)} <p>Sei stato giustiziato: non puoi più votare né parlare del tuo ruolo. Puoi seguire la partita.</p></div>` : ''}
         ${phasePanel()}
-        ${turnStrip(game, room, { youId: state.you.id, open: ui.helpOpen })}
+        ${turnStrip(game, room, { youId: state.you.id, open: ui.helpOpen, hostActions: state.you.isHost })}
         ${privateNotes()}
         ${debugTools()}
       </div>

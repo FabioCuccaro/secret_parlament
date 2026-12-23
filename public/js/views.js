@@ -203,21 +203,33 @@ export function publicStatus(game, room) {
 
 export { PARTY_NAME };
 
+/** Sblocco per l'host: gioca una mossa neutra al posto di chi è offline da un po', oppure torna alla sala. */
+function stuckHtml(ids, nameOf) {
+  const btns = ids
+    .map((id) => `<button type="button" class="btn btn-ghost btn-sm" data-act="force" data-id="${esc(id)}">Gioca per ${esc(nameOf(id))}</button>`)
+    .join('');
+  return `<div class="stuck"><p class="small">Chi aspettiamo è offline da un po'. Può rientrare con lo stesso nome, codice e password. Oppure:</p>${btns}<button type="button" class="btn btn-ghost btn-sm" data-act="backToLobby">Torna alla sala d’attesa</button></div>`;
+}
+
 /**
  * "Il turno in breve": i 4 passi con quello attuale evidenziato, chi deve agire
  * ora e, a richiesta, la spiegazione completa. Uguale per telefono e tavolo.
  */
-export function turnStrip(game, room, { youId = null, open = false } = {}) {
+export function turnStrip(game, room, { youId = null, open = false, hostActions = false } = {}) {
   const idx = stepIndex(game.phase);
   if (idx < 0) return '';
   const nameOf = makeNameOf(room);
   const act = whoActs(game);
   const you = youId && act.ids.includes(youId);
+  const info = new Map(room.players.map((p) => [p.id, p]));
+  const off = (id) => (info.get(id)?.connected === false && !room.debug ? ' <span class="badge badge-muted">offline</span>' : '');
+  const label = (id) => `${esc(nameOf(id))}${off(id)}`;
+  const stuck = act.ids.filter((id) => info.get(id)?.canForce && id !== youId);
   let who;
   if (game.phase === 'election') {
-    who = you ? 'Devi votare tu.' : act.ids.length ? `Mancano: ${act.ids.map((id) => esc(nameOf(id))).join(', ')}.` : 'Hanno votato tutti.';
+    who = you ? 'Devi votare tu.' : act.ids.length ? `Mancano: ${act.ids.map(label).join(', ')}.` : 'Hanno votato tutti.';
   } else {
-    const n = act.ids.map((id) => esc(nameOf(id))).join(', ');
+    const n = act.ids.map(label).join(', ');
     who = you ? `Tocca a te: ${act.text}.` : `Ora ${act.role ? `il ${act.role} ` : ''}<b>${n}</b> ${act.text}.`;
   }
   const chips = STEPS.map(
@@ -228,6 +240,7 @@ export function turnStrip(game, room, { youId = null, open = false } = {}) {
     <div class="card-head"><span class="label">Il turno in breve</span><span class="label">Turno ${game.round}</span></div>
     <ol class="steps">${chips}</ol>
     <p class="turn-who ${you ? 'is-you' : ''}">${who}</p>
+    ${hostActions && stuck.length ? stuckHtml(stuck, nameOf) : ''}
     <details ${open ? 'open' : ''}><summary class="small">Come funziona il turno</summary>
       <ol class="help">${help}</ol>
       <p class="small">${ROUND_END}</p>

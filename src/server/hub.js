@@ -9,9 +9,11 @@ import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto
 import {
   MAX_PLAYERS,
   MIN_PLAYERS,
+  ACTION,
   PHASE,
   RuleError,
   applyAction,
+  availableActions,
   createGame,
   getPlayerView,
   getPublicView,
@@ -30,6 +32,12 @@ export const FAIL_WINDOW_MS = 10 * 60_000;
 // Schermi "tavolo" (PC, TV, condivisione su Discord) collegati a una stanza:
 // ricevono solo la vista pubblica, mai ruoli o carte.
 export const MAX_TABLES_PER_ROOM = 4;
+
+// Giocatori assenti: se l'host resta offline per HOST_GRACE_MS il ruolo passa al
+// primo giocatore connesso; dopo FORCE_AFTER_MS offline l'host può far giocare
+// al posto di un assente una mossa neutra (vedi #forceMove).
+export const HOST_GRACE_MS = 60_000;
+export const FORCE_AFTER_MS = 45_000;
 
 class HubError extends Error {
   constructor(code, message) {
@@ -111,8 +119,47 @@ export class Hub {
     const player = room?.players.find((p) => p.id === session.playerId);
     if (!player || player.conn !== conn) return;
     player.conn = null;
+    player.offlineSince = this.now();
     room.lastActivity = this.now();
     this.#broadcast(room);
+  }
+
+  /**
+   * Da chiamare ogni pochi secondi: passa l'host se è offline da troppo e
+   * avvisa tutti quando un assente diventa "sbloccabile".
+   */
+  tick() {
+    const now = this.now();
+    for (const room of this.rooms.values()) {
+      let changed = false;
+      const host = room.players.find((p) => p.id === room.hostId);
+      if (host && !host.conn && !host.bot && host.offlineSince != null && now - host.offlineSince >= HOST_GRACE_MS) {
+        const next = room.players.find((p) => p.conn && p.id !== host.id);
+        if (next) {
+          room.hostId = next.id;
+          changed = true;
+          this.#notify(room, { code: 'host_changed', playerId: next.id });
+        }
+      }
+      for (const p of room.players) {
+        const can = this.#forceable(p);
+        if (can !== Boolean(p.forceNotified)) {
+          p.forceNotified = can;
+          changed = true;
+        }
+      }
+      if (changed) this.#broadcast(room);
+    }
+  }
+
+  #forceable(p) {
+    return !p.conn && !p.bot && p.offlineSince != null && this.now() - p.offlineSince >= FORCE_AFTER_MS;
+  }
+
+  #notify(room, notice) {
+    const msg = { type: 'notice', ...notice };
+    for (const p of room.players) if (p.conn) this.#send(p.conn, msg);
+    for (const t of room.tables) this.#send(t, msg);
   }
 
   /** Elimina le stanze senza nessuno connesso da troppo tempo. */
@@ -166,6 +213,8 @@ export class Hub {
         return this.#beginGame(room, player);
       case 'returnToLobby':
         return this.#returnToLobby(room, player);
+      case 'forceMove':
+        return this.#forceMove(room, player, msg);
       case 'action':
         return this.#action(room, player, msg);
       case 'debugAddPlayers':
@@ -297,7 +346,7 @@ export class Hub {
     do id = randomString(ID_CHARS, 8);
     while (room.players.some((p) => p.id === id));
     const emblem = EMBLEMS.find((e) => !room.players.some((p) => p.emblem === e)) ?? EMBLEMS[0];
-    const player = { id, name, emblem, ready: false, ack: false, bot: false, token: randomBytes(24).toString('hex'), conn: null };
+    const player = { id, name, emblem, ready: false, ack: false, bot: false, token: randomBytes(24).toString('hex'), conn: null, offlineSince: null, forceNotified: false };
     room.players.push(player);
     return player;
   }
@@ -312,6 +361,8 @@ export class Hub {
       old.close?.(4001, 'replaced');
     }
     player.conn = conn;
+    player.offlineSince = null;
+    player.forceNotified = false;
     conn.session = { code: room.code, playerId: player.id };
     room.lastActivity = this.now();
     this.#send(conn, { type: 'joined', code: room.code, token: player.token, playerId: player.id });
@@ -334,6 +385,7 @@ export class Hub {
     const conn = player.conn;
     conn.session = null;
     player.conn = null;
+    player.offlineSince = this.now();
     if (room.status === STATUS.LOBBY) {
       this.#removePlayer(room, player);
     }
@@ -434,7 +486,12 @@ export class Hub {
 
   #returnToLobby(room, player) {
     this.#requireHost(room, player);
-    if (room.status !== STATUS.FINISHED && room.status !== STATUS.SETUP) fail('game_in_progress', 'la partita è in corso');
+    if (room.status === STATUS.PLAYING) {
+      // Via d'uscita se la partita è bloccata: serve almeno un giocatore assente da un po'.
+      if (!room.players.some((p) => this.#forceable(p))) fail('game_in_progress', 'la partita è in corso');
+    } else if (room.status !== STATUS.FINISHED && room.status !== STATUS.SETUP) {
+      fail('game_in_progress', 'la partita è in corso');
+    }
     room.status = STATUS.LOBBY;
     room.game = null;
     for (const p of room.players) {
@@ -451,9 +508,58 @@ export class Hub {
     this.#apply(room, action);
   }
 
-  #apply(room, action) {
+  /**
+   * Sblocco dell'host: al posto di un giocatore offline da almeno FORCE_AFTER_MS
+   * il server gioca una mossa neutra e legale, senza che nessuno veda nulla in più:
+   * voto Nein, carte scartate/promulgate a caso (il Cancelliere non propone mai il
+   * veto, il Presidente lo rifiuta), candidato o bersaglio a caso. L'esecuzione non
+   * si decide a caso: in quel caso l'host aspetta o torna alla sala d'attesa.
+   */
+  #forceMove(room, player, msg) {
+    this.#requireHost(room, player);
+    const target = room.players.find((p) => p.id === cleanPlayerId(msg.playerId));
+    if (!target) fail('invalid_target', 'giocatore non trovato');
+    if (!this.#forceable(target)) fail('not_absent', 'il giocatore non è offline da abbastanza tempo');
+    if (room.status === STATUS.SETUP) {
+      target.ack = true;
+      this.#notify(room, { code: 'forced', playerId: target.id });
+      return this.#broadcast(room);
+    }
+    if (room.status !== STATUS.PLAYING || !room.game) fail('no_game', 'nessuna partita in corso');
+    const game = room.game;
+    const acts = availableActions(game, target.id).filter((a) => !(a.type === ACTION.VOTE && a.hasVoted));
+    const act = acts.find((a) => a.type !== ACTION.PROPOSE_VETO);
+    if (!act) fail('not_waiting', 'ora non si aspetta una mossa da questo giocatore');
+    const pick = (list) => list[randomInt(list.length)];
+    const action = { type: act.type, playerId: target.id };
+    switch (act.type) {
+      case ACTION.VOTE:
+        action.vote = false;
+        break;
+      case ACTION.NOMINATE:
+      case ACTION.INVESTIGATE:
+      case ACTION.SPECIAL_ELECTION:
+        action.targetId = pick(act.targets);
+        break;
+      case ACTION.PRESIDENT_DISCARD:
+      case ACTION.CHANCELLOR_ENACT:
+        action.cardIndex = pick(act.cardIndexes);
+        break;
+      case ACTION.VETO_RESPONSE:
+        action.accept = false;
+        break;
+      case ACTION.POLICY_PEEK:
+        break;
+      default:
+        fail('cannot_force', 'questa mossa non si può decidere a caso: aspetta o torna alla sala d’attesa');
+    }
+    this.#apply(room, action, { notice: { code: 'forced', playerId: target.id } });
+  }
+
+  #apply(room, action, { notice } = {}) {
     room.game = applyAction(room.game, action); // lancia RuleError se non valida
     if (room.game.phase === PHASE.GAME_OVER) room.status = STATUS.FINISHED;
+    if (notice) this.#notify(room, notice);
     this.#broadcast(room);
   }
 
@@ -523,6 +629,7 @@ export class Hub {
         ready: p.ready,
         ack: p.ack,
         connected: Boolean(p.conn),
+        canForce: this.#forceable(p),
         isHost: p.id === room.hostId,
       })),
     };
