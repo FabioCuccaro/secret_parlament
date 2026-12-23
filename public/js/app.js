@@ -3,13 +3,15 @@
 // (carta o giocatore selezionati, voto dato, ruolo già visto).
 
 import { connect, savedSession, pickRandomMove } from '../client.js';
-import { ATTRIBUTION, avatar, boardHtml, esc, lastVotes, logHtml, makeNameOf, playersHtml, policyCard, publicStatus, turnStrip } from './views.js';
+import { ATTRIBUTION, avatar, esc, lastVotes, logHtml, makeNameOf, pileHtml, playersHtml, policyCard, publicStatus, tableBoardsHtml, turnStrip } from './views.js';
 import { GOAL, PARTY_NAME, POWER_HELP, POWER_NAME, ROLE_NAME, WIN_REASON, errorText, knowledgeText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
 import { bust, partySeal } from './art.js';
 import { EMBLEMS, emblemLabel, seal } from './emblems.js';
 import { applyTheme, themeSwitcher } from './theme.js';
 import { buzz, keepAwake, turnKey } from './device.js';
+import { GAME_TABS, isGameTab, revealData } from './phone.js';
+
 import { bindReplayInput, createReplay, replayHandlers, replayHtml } from './replay.js';
 
 const $app = document.getElementById('app');
@@ -29,6 +31,10 @@ const ui = {
   card: null, // carta selezionata
   holding: false, // tiene premuto per vedere il ruolo
   roleOpen: false, // finestra ruolo aperta
+  gameTab: 'act', // scheda in partita sul telefono: act | board | people
+  reveal: null, // rivelazione del voto da mostrare
+  revealGame: null,
+  revealSeen: null,
   menuOpen: false,
   notice: null, // messaggio (espulso, posto aperto altrove…)
   result: null, // risultato privato da mostrare (indagine, anteprima)
@@ -129,7 +135,23 @@ function onState(msg) {
   keepAwake(msg.room.status === 'playing');
   const tk = turnKey(g, msg.you.id);
   if (tk && tk !== ui.buzzKey && (!prev?.game || turnKey(prev.game, msg.you.id) !== tk)) buzz();
+  if (tk && tk !== ui.buzzKey) ui.gameTab = 'act'; // tocca a te: torna alla scheda Azione
   ui.buzzKey = tk;
+  // Rivelazione del voto: una volta per votazione; al primo stato (o dopo un ricaricamento) niente.
+  const rv = g ? revealData(g) : null;
+  if (gameKey !== ui.revealGame) {
+    ui.revealGame = gameKey;
+    ui.revealSeen = rv?.key ?? null;
+    ui.reveal = null;
+  } else if (rv && rv.key !== ui.revealSeen) {
+    ui.revealSeen = rv.key;
+    ui.reveal = rv;
+    clearTimeout(ui.revealTimer);
+    ui.revealTimer = setTimeout(() => {
+      ui.reveal = null;
+      render();
+    }, 9000);
+  }
   scheduleBots();
 }
 
@@ -332,6 +354,17 @@ const handlers = {
     askFn = null;
     render(true);
   },
+  gameTab: (el) => {
+    if (!isGameTab(el.dataset.t)) return;
+    ui.gameTab = el.dataset.t;
+    render();
+    window.scrollTo(0, 0);
+  },
+  revealClose: () => {
+    clearTimeout(ui.revealTimer);
+    ui.reveal = null;
+    render();
+  },
   roleOpen: () => {
     ui.roleOpen = true;
     ui.menuOpen = false;
@@ -490,6 +523,7 @@ function render(force = false) {
   }
   $app.innerHTML = ui.replay ? replayHtml(ui.replay, state.room) : (state ? roomScreen() : entryScreen()) + (ui.ask ? askOverlay() : '');
   if (state) window.scrollTo(0, scrollY);
+  if (ui.reveal) ui.reveal.played = true; // le animazioni partono una volta sola, non a ogni ridisegno
   if (ui.holding) document.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-revealed'));
 }
 
@@ -768,7 +802,7 @@ function gameScreen() {
   const me = game.you;
   return `<main class="screen screen-game">
     ${topBar()}
-    <section class="stack game-cols">
+    <section class="stack game-cols" data-tab="${ui.gameTab}">
       <div class="col col-act">
         ${me && !me.alive && game.phase !== 'game_over' ? `<div class="notice notice-dead">${icon.skull(18)} <p>Sei stato giustiziato: non puoi più votare né parlare del tuo ruolo. Puoi seguire la partita.</p></div>` : ''}
         ${phasePanel()}
@@ -777,7 +811,7 @@ function gameScreen() {
         ${debugTools()}
       </div>
       <div class="col col-info">
-        <div class="col col-board">${boardHtml(game)}</div>
+        <div class="col col-board">${plancePhoneHtml(game)}</div>
         <div class="col col-people">
         ${
           game.phase === 'game_over'
@@ -794,9 +828,48 @@ function gameScreen() {
         </div>
       </div>
     </section>
+    ${gameTabBar()}
+    ${ui.reveal ? revealOverlay() : ''}
     ${ui.roleOpen ? roleOverlay() : ''}
     ${ui.result ? resultOverlay() : ''}
   </main>`;
+}
+
+/** Plancia da tavolo (lastre blu e rossa, articoli, poteri, tracciato) con mazzo e scarti, adattata al telefono. */
+function plancePhoneHtml(game) {
+  return `<div class="phone-plance">
+    ${tableBoardsHtml(game)}
+    <div class="phone-piles">${pileHtml('Scarti', game.discardCount, 'Scartate')}${pileHtml('Mazzo', game.deckCount, 'Pesca 3')}</div>
+  </div>`;
+}
+
+function gameTabBar() {
+  const mine = isMyTurnNow();
+  return `<nav class="gametabs" aria-label="Schede">${GAME_TABS.map(
+    (t) => `<button type="button" class="gametab ${ui.gameTab === t.id ? 'is-on' : ''}" data-act="gameTab" data-t="${t.id}" ${ui.gameTab === t.id ? 'aria-current="page"' : ''}>${t.label}${t.id === 'act' && mine && ui.gameTab !== 'act' ? '<span class="gametab-dot" aria-label="tocca a te"></span>' : ''}</button>`,
+  ).join('')}</nav>`;
+}
+
+function isMyTurnNow() {
+  return !!turnKey(state.game, state.you.id);
+}
+
+function revealOverlay() {
+  const r = ui.reveal;
+  const nameOf = makeNameOf(state.room);
+  const ballots = r.votes
+    .map(
+      (v, i) => `<div class="rv" style="--d:${(0.35 + i * 0.5).toFixed(2)}s"><div class="rv-card"><span class="rv-back">?</span><span class="rv-front rv-${v.vote ? 'ja' : 'nein'}">${v.vote ? 'Ja!' : 'Nein'}</span></div><span class="rv-name">${esc(nameOf(v.id))}</span></div>`,
+    )
+    .join('');
+  const end = (0.35 + r.votes.length * 0.5 + 0.2).toFixed(2);
+  return `<div class="overlay overlay-reveal ${r.played ? 'is-done' : ''}" role="dialog" aria-modal="true" aria-label="Risultato del voto" data-act="revealClose"><div class="sheet sheet-reveal">
+    <div class="label">Votazione conclusa</div>
+    <p class="small">${esc(nameOf(r.presidentId))} + ${esc(nameOf(r.nomineeId))}</p>
+    <div class="rv-grid">${ballots}</div>
+    <div class="rv-verdict rv-verdict-${r.passed ? 'yes' : 'no'}" style="--d:${end}s"><b>${r.passed ? 'Governo eletto' : 'Governo bocciato'}</b><span>${r.ja} Ja · ${r.nein} Nein</span></div>
+    <button type="button" class="btn btn-primary" data-act="revealClose">Continua</button>
+  </div></div>`;
 }
 
 function privateNotes() {
