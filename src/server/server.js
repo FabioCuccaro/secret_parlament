@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { Hub } from './hub.js';
+import { FileStore } from './store.js';
 import { parseMessage } from './protocol.js';
 
 const MIME = {
@@ -96,6 +97,7 @@ export function createAppServer(config, hubOptions = {}) {
     roomIdleMs: config.roomIdleMs,
     createPassword: config.createPassword,
     debug: config.debug,
+    store: config.dataDir ? new FileStore(config.dataDir) : null,
     ...hubOptions,
   });
 
@@ -178,6 +180,7 @@ export function createAppServer(config, hubOptions = {}) {
     clearInterval(sweeper);
     for (const ws of wss.clients) ws.terminate();
     wss.close();
+    hub.flush();
     await new Promise((resolve) => server.close(resolve));
   }
 

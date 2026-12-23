@@ -12,6 +12,8 @@ services:
       TRUST_PROXY: "1"
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       DEBUG_MODE: "0"
+    volumes:
+      - ./data:/data       # partite salvate: sopravvivono a riavvii e aggiornamenti del container
 
   # Tunnel con dominio tuo (consigliato): serve TUNNEL_TOKEN.
   cloudflared:
