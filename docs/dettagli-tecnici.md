@@ -80,7 +80,7 @@ Un solo processo Node serve i file del client (`public/`) e il WebSocket su `/ws
 | `ALLOWED_ORIGINS` | vuota | origini ammesse per il WebSocket, es. `https://gioco.tuodominio.it` |
 | `MAX_ROOMS` | `50` | stanze aperte contemporaneamente |
 | `ROOM_IDLE_MINUTES` | `720` | una stanza senza nessuno connesso viene chiusa dopo questo tempo |
-| `DATA_DIR` | vuoto (`/data` nel Docker) | cartella dove salvare le partite in `rooms.json`; vuoto = nessun salvataggio |
+| `DATA_DIR` | vuoto (`/data` nel Docker) | cartella dove salvare le partite in `rooms.json` e lo storico in `stats.json`; vuoto = nessun salvataggio |
 | `DEBUG_MODE` | `0` | `1` attiva la modalità di prova (vedi sotto). **Mai in produzione.** |
 
 ### Come funziona
@@ -133,3 +133,10 @@ Ogni giocatore ha un sigillo (12 simboli originali, `public/js/emblems.js`; colo
 3. **Si gioca** (`status: playing`): quando tutti hanno confermato l'host manda `beginGame`. Le azioni di gioco sono rifiutate (`no_game`) prima di questo momento.
 
 In `room.players[]` compaiono `ready` e `ack`. I giocatori di prova (debug) sono sempre pronti e confermati. Il tavolo mostra i checkpoint ma, in questa fase, non riceve la vista di gioco.
+
+### Statistiche tra amici
+
+- A ogni partita finita il server aggiunge un record a `DATA_DIR/stats.json` (`src/server/stats.js`): data, stanza, vincitore, motivo, turni, leggi e, per ogni posto, nome, ruolo (Hitler incluso) ed esito. Max 5000 partite.
+- Nessun account: la persona è identificata dal **nome** in stanza (senza maiuscole, accenti e spazi doppi). Chi cambia nome conta come un'altra persona; chi usa il nome di un altro finisce nelle sue statistiche (il gioco è tra amici, accettato).
+- Le stanze di prova (debug) o con bot non vengono registrate. Annullare una partita non la registra.
+- Messaggio `getStats` (solo da chi è seduto in una stanza) → `stats` con totali, classifica e ultime 5 partite. L'app lo chiede in sala d'attesa e a fine partita.
