@@ -3,7 +3,7 @@
 // (carta o giocatore selezionati, voto dato, ruolo già visto).
 
 import { connect, savedSession, pickRandomMove } from '../client.js';
-import { ATTRIBUTION, avatar, boardHtml, esc, lastVotes, logHtml, makeNameOf, playersHtml, policyCard, publicStatus, turnStrip } from './views.js';
+import { ATTRIBUTION, avatar, esc, lastVotes, logHtml, makeNameOf, pileHtml, playersHtml, policyCard, publicStatus, tableBoardsHtml, turnStrip } from './views.js';
 import { GOAL, PARTY_NAME, POWER_HELP, POWER_NAME, ROLE_NAME, WIN_REASON, errorText, knowledgeText } from './i18n.js';
 import { icon, roleIcon } from './icons.js';
 import { bust, partySeal } from './art.js';
@@ -811,7 +811,7 @@ function gameScreen() {
         ${debugTools()}
       </div>
       <div class="col col-info">
-        <div class="col col-board">${boardHtml(game)}</div>
+        <div class="col col-board">${plancePhoneHtml(game)}</div>
         <div class="col col-people">
         ${
           game.phase === 'game_over'
@@ -833,6 +833,14 @@ function gameScreen() {
     ${ui.roleOpen ? roleOverlay() : ''}
     ${ui.result ? resultOverlay() : ''}
   </main>`;
+}
+
+/** Plancia da tavolo (lastre blu e rossa, articoli, poteri, tracciato) con mazzo e scarti, adattata al telefono. */
+function plancePhoneHtml(game) {
+  return `<div class="phone-plance">
+    ${tableBoardsHtml(game)}
+    <div class="phone-piles">${pileHtml('Scarti', game.discardCount, 'Scartate')}${pileHtml('Mazzo', game.deckCount, 'Pesca 3')}</div>
+  </div>`;
 }
 
 function gameTabBar() {

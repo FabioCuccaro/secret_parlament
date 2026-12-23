@@ -1698,3 +1698,92 @@ details.card > summary {
 .stats-table thead th { font-size: 0.75rem; opacity: 0.7; font-weight: 600; }
 .stats-table tbody th { text-align: left; font-weight: 600; }
 .stats-table tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+
+/* Plancia da tavolo nella scheda Plancia: sotto i 640 px di larghezza le caselle vanno su 3 colonne e restano leggibili. */
+.phone-plance {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.phone-plance .plance {
+  gap: 14px;
+}
+.phone-piles {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+}
+/* Contro le regole a schermo largo del tavolo (tracciato a fianco, larghezza carte dalla finestra): qui la plancia segue la colonna. */
+.phone-plance .plancia-lib {
+  display: block;
+}
+.phone-plance .plancia-lib .tracker {
+  margin: 12px 0 2px;
+  padding: 8px 14px;
+  justify-content: flex-start;
+  align-content: normal;
+  row-gap: 8px;
+}
+.phone-plance .plancia-lib .tracker > .label,
+.phone-plance .plancia-lib .tracker-note {
+  flex-basis: auto;
+  text-align: left;
+}
+.phone-plance .plancia-fas .spaces {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 6px;
+  justify-content: stretch;
+}
+.phone-plance .plancia-lib .spaces {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 6px;
+  justify-content: stretch;
+}
+.phone-plance .space span {
+  font-size: 10px;
+}
+.phone-plance .power-ico svg {
+  width: 44px;
+  height: 44px;
+}
+@container (max-width: 640px) {
+  .phone-plance .plancia {
+    padding: 10px 8px 12px;
+  }
+  .phone-plance .plancia .spaces,
+  .phone-plance .plancia-lib .spaces {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+  }
+  .phone-plance .space {
+    padding: 6px 4px;
+    gap: 4px;
+  }
+  .phone-plance .space span {
+    display: block;
+    font-size: 9px;
+    line-height: 1.2;
+  }
+  .phone-plance .space b {
+    font-size: 13px;
+  }
+  .phone-plance .power-ico svg {
+    width: 38px;
+    height: 38px;
+  }
+  .phone-plance .zone {
+    grid-column: 1 / -1;
+    display: flex;
+  }
+  .phone-plance .tracker {
+    flex-wrap: wrap;
+    margin: 12px 0 2px;
+  }
+  .phone-plance .tracker-note {
+    flex-basis: 100%;
+  }
+}
