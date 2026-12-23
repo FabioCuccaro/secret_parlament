@@ -9,6 +9,7 @@ import { icon, roleIcon } from './icons.js';
 import { bust, partySeal } from './art.js';
 import { EMBLEMS, emblemLabel, seal } from './emblems.js';
 import { applyTheme, themeSwitcher } from './theme.js';
+import { buzz, keepAwake, turnKey } from './device.js';
 
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
@@ -106,6 +107,11 @@ function onState(msg) {
     }
   }
   ui.seenKnowledge = k.length;
+  // Extra del telefono: schermo acceso in partita, vibrazione quando tocca a te.
+  keepAwake(msg.room.status === 'playing');
+  const tk = turnKey(g, msg.you.id);
+  if (tk && tk !== ui.buzzKey && (!prev?.game || turnKey(prev.game, msg.you.id) !== tk)) buzz();
+  ui.buzzKey = tk;
   scheduleBots();
 }
 
