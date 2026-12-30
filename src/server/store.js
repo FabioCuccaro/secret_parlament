@@ -9,9 +9,9 @@ export const STORE_VERSION = 1;
 
 export class FileStore {
   /** @param {string} dir cartella dei dati (es. /data) */
-  constructor(dir) {
+  constructor(dir, name = STORE_FILE) {
     this.dir = dir;
-    this.file = join(dir, STORE_FILE);
+    this.file = join(dir, name);
   }
 
   /** Legge le stanze salvate; [] se il file manca o è illeggibile (senza bloccare l'avvio). */

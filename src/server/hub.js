@@ -98,6 +98,12 @@ export class Hub {
     if (store) this.#restore(store.load());
   }
 
+  /** Vero se codice e password aprono una stanza (serve all'ingresso di Haraki). */
+  checkCredentials(code, password) {
+    const room = this.rooms.get(code);
+    return Boolean(room && checkPassword(password, room.password));
+  }
+
   // ------------------------------------------------------------ persistenza
 
   /** Stato salvabile delle stanze (solo JSON: niente connessioni). */
@@ -306,7 +312,7 @@ export class Hub {
     if (this.rooms.size >= this.maxRooms) fail('too_many_rooms', 'troppe stanze aperte, riprova più tardi');
     let code;
     do code = randomString(CODE_LETTERS, 4);
-    while (this.rooms.has(code));
+    while (this.rooms.has(code) || this.codeTaken?.(code));
     const room = {
       code,
       password: hashPassword(password),

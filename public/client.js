@@ -43,10 +43,18 @@ const MODES = {
     resumeMsg: (s) => ({ type: 'watchRoom', code: s.code, token: s.token }),
     ends: ['left', 'roomClosed'],
   },
+  // Giochi di carte di Haraki (Lanterne, Sincro).
+  cards: {
+    path: '/ws-giochi',
+    key: 'haraki.session',
+    from: (msg) => (msg.type === 'joined' ? { code: msg.code, token: msg.token, playerId: msg.playerId } : undefined),
+    resumeMsg: (s) => ({ type: 'resume', code: s.code, token: s.token }),
+    ends: ['left', 'kicked'],
+  },
 };
 
 /**
- * @param {{ onMessage: (msg) => void, onStatus?: (s: 'connecting'|'open'|'closed') => void, persist?: boolean, mode?: 'player'|'table' }} opts
+ * @param {{ onMessage: (msg) => void, onStatus?: (s: 'connecting'|'open'|'closed') => void, persist?: boolean, mode?: 'player'|'table'|'cards' }} opts
  */
 export function connect({ onMessage, onStatus = () => {}, persist = true, mode = 'player' }) {
   const M = MODES[mode];
@@ -61,7 +69,7 @@ export function connect({ onMessage, onStatus = () => {}, persist = true, mode =
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
     onStatus('connecting');
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}/ws`);
+    ws = new WebSocket(`${proto}://${location.host}${M.path ?? '/ws'}`);
     ws.onopen = () => {
       retry = 0;
       onStatus('open');

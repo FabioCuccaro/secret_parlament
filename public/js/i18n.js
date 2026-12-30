@@ -59,6 +59,7 @@ export const GOAL = {
 
 const ERRORS = {
   // server
+  invalid_game: 'Gioco sconosciuto.',
   wrong_credentials: 'Codice stanza o password errati.',
   invalid_name: 'Il nome deve avere da 1 a 20 caratteri.',
   invalid_password: 'La password deve avere almeno 3 caratteri.',
