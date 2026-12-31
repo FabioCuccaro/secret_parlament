@@ -9,6 +9,7 @@ import { icon, roleIcon } from './icons.js';
 import { bust, partySeal } from './art.js';
 import { EMBLEMS, emblemLabel, seal } from './emblems.js';
 import { applyTheme, themeSwitcher } from './theme.js';
+import { forgetTabSession, takePending } from './pending.js';
 import { buzz, keepAwake, turnKey } from './device.js';
 import { GAME_TABS, isGameTab, revealData } from './phone.js';
 
@@ -47,9 +48,19 @@ const ui = {
 
 applyTheme();
 
+// Arrivando dall'ingresso di Haraki: codice o nuova stanza già compilati.
+let pending = takePending('parliament');
+if (pending) forgetTabSession('secretParlament.session');
+
 const client = connect({
   onStatus(s) {
     conn = s;
+    if (s === 'open' && pending) {
+      const msg = pending;
+      pending = null;
+      // dopo il ritorno di onStatus, quando il client è pronto a inviare
+      setTimeout(() => send(msg));
+    }
     render();
   },
   onMessage(msg) {
@@ -573,6 +584,7 @@ function entryScreen() {
     </form>
     <footer class="foot">
       ${themeSwitcher()}
+      <p><a href="./">← Tutti i giochi di Haraki</a></p>
       <p><a href="tavolo.html">${icon.screen(16)} Apri il tavolo su PC o TV</a>${config.debug ? ` · <a href="debug.html">Modalità di prova</a>` : ''}</p>
       <p class="attrib">${ATTRIBUTION}</p>
     </footer>

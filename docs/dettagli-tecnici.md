@@ -111,6 +111,14 @@ Niente build: HTML, CSS e moduli JavaScript serviti così come sono.
 - Testi: tutto in italiano in `js/i18n.js`, compresi i codici di errore di server e motore (un test controlla che non ne manchi nessuno).
 - **Stili**: tre temi, *Manifesto* (predefinito: carta e inchiostro con blocchi colorati, diagonali e caratteri condensati, set di carte D4 dei mockup), *Dossier* (carta e inchiostro) e *Notte* (scuro), scelti dal menu e ricordati sul dispositivo; `?tema=notte` nell'indirizzo li forza (comodo per il tavolo). Colori, font, angoli, sfondo e aspetto delle carte sono variabili in `css/themes.css`: per rifinire carte, sfondi e scritte si cambia solo quel file. Ogni colore di partito è sempre accompagnato da forma ed etichetta (cerchio con croce = Liberale, triangolo = Fascista, corona = Hitler). I font arrivano da Google Fonts, con ripiego sui font di sistema.
 
+## Haraki e i giochi di carte
+
+`/` è l'ingresso di Haraki (`public/index.html`), Secret Parliament è in `/parliament.html` (il tavolo resta `/tavolo.html`), Lanterne e Sincro in `/gioco.html`. Con codice e password, `POST /entra {code, password}` risponde a quale gioco appartiene la stanza (stesso limite di tentativi).
+
+I motori stanno in `src/games/`, le loro stanze in `src/server/cardhub.js`, su WebSocket `/ws-giochi` e, con `DATA_DIR`, in `giochi.json`. Client → server: `createRoom {game, name, password, createPassword?}`, `joinRoom`, `resume`, `leave`, `kick`, `settings {sixth}`, `start`, `toLobby`, `action {action}`. Azioni di Lanterne: `clue {targetId, color | rank}`, `play {cardId}`, `discard {cardId}`; di Sincro: `ready`, `play {card}`, `sigh`, `sighCancel`. Sincro: 12, 10 o 8 livelli (2, 3, 4 giocatori), tante vite quanti i giocatori, un sospiro iniziale.
+
+Mancano per ora, rispetto a Secret Parliament: schermo tavolo, passaggio automatico dell'host, classifica e replay.
+
 ## Test
 
 ```sh

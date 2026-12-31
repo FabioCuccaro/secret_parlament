@@ -1,7 +1,7 @@
 {
-  "name": "Secret Parliament",
-  "short_name": "Secret Parl.",
-  "description": "Gioco di deduzione sociale tra amici",
+  "name": "Haraki",
+  "short_name": "Haraki",
+  "description": "Giochi da tavolo tra amici",
   "lang": "it",
   "start_url": "./",
   "display": "standalone",

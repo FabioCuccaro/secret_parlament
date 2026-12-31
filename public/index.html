@@ -1,25 +1,57 @@
 <!doctype html>
-<html lang="it" data-theme="manifesto">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#E4DACA">
+<meta name="theme-color" content="#EFE8D8">
 <meta name="robots" content="noindex">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="manifest" href="manifest.webmanifest">
-<title>Secret Parliament</title>
+<link rel="icon" href="haraki.svg" type="image/svg+xml">
+<title>Haraki</title>
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/table.css">
-<link rel="stylesheet" href="css/replay.css">
-<script>try{var t=new URLSearchParams(location.search).get('tema')||localStorage.getItem('secretParlament.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="css/haraki.css">
 </head>
 <body>
-<div id="app"><main class="screen"><p class="small">Caricamento…</p></main></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<main class="screen" id="entra">
+  <img src="haraki.svg" alt="" width="64" height="64">
+  <h1 class="giant">Haraki</h1>
+  <p class="lead">Giochi da tavolo da fare con gli amici, ognuno dal proprio telefono.</p>
+  <hr>
+  <div id="resume" class="stack"></div>
+  <form id="join" class="stack" autocomplete="off">
+    <label class="fld">Il tuo nome<input name="name" maxlength="20" autocomplete="nickname" required></label>
+    <label class="fld">Codice stanza<input name="code" maxlength="4" autocapitalize="characters" spellcheck="false" class="upper" required></label>
+    <label class="fld">Password della stanza<input name="password" type="password" maxlength="64" required></label>
+    <button class="btn" type="submit">Entra</button>
+  </form>
+  <button class="link" type="button" data-show="giochi">Non hai un codice? Crea una nuova stanza</button>
+  <p class="foot">Uso privato e non commerciale. Nessun account: bastano nome, codice e password.</p>
+</main>
+<main class="screen" id="giochi" hidden>
+  <button class="link left" type="button" data-show="entra">← Indietro</button>
+  <h1 class="title">A cosa giochiamo?</h1>
+  <p class="lead">Scegli un gioco: si apre una stanza nuova con il suo codice.</p>
+  <button type="button" class="game" data-game="parliament" style="--c:#2b5a86">
+    <span class="game-ico"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M6 44a22 22 0 0 1 44 0M15 44a13 13 0 0 1 26 0" fill="none" stroke="#fff" stroke-width="5"/><circle cx="28" cy="44" r="4" fill="#fff"/></svg></span>
+    <span><b>Secret Parliament</b><small>Ruoli segreti, voti e sospetti.</small><em>5–10 giocatori · ruoli nascosti</em></span>
+  </button>
+  <button type="button" class="game" data-game="lanterne" style="--c:#8a5a12">
+    <span class="game-ico"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M28 6v8M20 14h16l4 8v16l-4 8H20l-4-8V22zM28 46v6" fill="none" stroke="#fff" stroke-width="4"/><circle cx="28" cy="30" r="5" fill="#fff"/></svg></span>
+    <span><b>Lanterne</b><small>Vedi le carte degli altri, non le tue. Accendete le lanterne insieme.</small><em>2–5 giocatori · cooperativo</em></span>
+  </button>
+  <button type="button" class="game" data-game="sincro" style="--c:#2f6b41">
+    <span class="game-ico"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M6 28h10l6-14 8 28 6-14h14" fill="none" stroke="#fff" stroke-width="4"/></svg></span>
+    <span><b>Sincro</b><small>In silenzio, giocate le carte numerate in ordine crescente.</small><em>2–4 giocatori · cooperativo</em></span>
+  </button>
+  <form id="create" class="stack panel" autocomplete="off" hidden>
+    <h2 class="sub" id="create-title"></h2>
+    <label class="fld">Il tuo nome<input name="name" maxlength="20" autocomplete="nickname" required></label>
+    <label class="fld">Scegli una password<input name="password" type="password" minlength="3" maxlength="64" required></label>
+    <label class="fld" id="admin" hidden>Password per creare stanze<input name="createPassword" type="password" maxlength="200"></label>
+    <button class="btn" type="submit">Crea la stanza</button>
+  </form>
+</main>
 <noscript>Serve JavaScript per giocare.</noscript>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/haraki.js"></script>
 </body>
 </html>

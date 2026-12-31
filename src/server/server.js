@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { Hub } from './hub.js';
+import { CardHub } from './cardhub.js';
 import { FileStore } from './store.js';
 import { StatsStore } from './stats.js';
 import { parseMessage } from './protocol.js';
@@ -88,11 +89,33 @@ async function serveStatic(publicDir, req, res) {
   }
 }
 
+/** POST /entra { code, password } → { game }: a quale pagina mandare chi entra da Haraki. */
+function locate(cards, ip, req, res) {
+  let body = '';
+  const reply = (status, data) => {
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
+    res.end(JSON.stringify(data));
+  };
+  req.on('data', (chunk) => {
+    body += chunk;
+    if (body.length > MAX_MESSAGE_BYTES) req.destroy();
+  });
+  req.on('end', () => {
+    try {
+      const { code, password } = parseMessage(body.replace(/^\{/, '{"type":"entra",'));
+      reply(200, { game: cards.locate(ip, code, password) });
+    } catch (err) {
+      if (!err.code) console.error('errore interno', err);
+      reply(400, { code: err.code ?? 'internal_error', message: err.message });
+    }
+  });
+}
+
 /**
  * Crea (senza avviarlo) il server. Restituisce { server, hub, wss, close }.
  * @param {ReturnType<import('./config.js').loadConfig>} config
  */
-export function createAppServer(config, hubOptions = {}) {
+export function createAppServer(config, hubOptions = {}, cardOptions = {}) {
   const hub = new Hub({
     maxRooms: config.maxRooms,
     roomIdleMs: config.roomIdleMs,
@@ -102,6 +125,15 @@ export function createAppServer(config, hubOptions = {}) {
     stats: new StatsStore(config.dataDir),
     ...hubOptions,
   });
+  const cards = new CardHub({
+    maxRooms: config.maxRooms,
+    roomIdleMs: config.roomIdleMs,
+    createPassword: config.createPassword,
+    store: config.dataDir ? new FileStore(config.dataDir, 'giochi.json') : null,
+    parliament: hub,
+    ...cardOptions,
+  });
+  hub.codeTaken = (code) => cards.rooms.has(code);
 
   const server = createServer((req, res) => {
     if (req.url === '/healthz') {
@@ -114,24 +146,30 @@ export function createAppServer(config, hubOptions = {}) {
       res.end(JSON.stringify({ debug: config.debug, createPasswordRequired: Boolean(config.createPassword) }));
       return;
     }
+    if (req.url === '/entra' && req.method === 'POST') {
+      locate(cards, clientIp(req, config.trustProxy), req, res);
+      return;
+    }
     serveStatic(config.publicDir, req, res);
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+  const hubs = { '/ws': hub, '/ws-giochi': cards };
 
   server.on('upgrade', (req, socket, head) => {
     const path = new URL(req.url, 'http://x').pathname;
     const origin = req.headers.origin;
     const originOk = config.allowedOrigins.length === 0 || (origin && config.allowedOrigins.includes(origin));
-    if (path !== '/ws' || !originOk) {
-      socket.write(`HTTP/1.1 ${path !== '/ws' ? '404 Not Found' : '403 Forbidden'}\r\nConnection: close\r\n\r\n`);
+    const target = Object.hasOwn(hubs, path) ? hubs[path] : null;
+    if (!target || !originOk) {
+      socket.write(`HTTP/1.1 ${!target ? '404 Not Found' : '403 Forbidden'}\r\nConnection: close\r\n\r\n`);
       socket.destroy();
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req, target));
   });
 
-  wss.on('connection', (ws, req) => {
+  wss.on('connection', (ws, req, target) => {
     const conn = {
       ip: clientIp(req, config.trustProxy),
       session: null,
@@ -155,9 +193,9 @@ export function createAppServer(config, hubOptions = {}) {
       } catch (err) {
         return conn.send({ type: 'error', code: err.code ?? 'bad_message', message: err.message });
       }
-      hub.handle(conn, msg);
+      target.handle(conn, msg);
     });
-    ws.on('close', () => hub.disconnect(conn));
+    ws.on('close', () => target.disconnect(conn));
     ws.on('error', () => {});
   });
 
@@ -173,7 +211,10 @@ export function createAppServer(config, hubOptions = {}) {
       ws.ping();
     }
   }, HEARTBEAT_MS);
-  const sweeper = setInterval(() => hub.sweep(), 60_000);
+  const sweeper = setInterval(() => {
+    hub.sweep();
+    cards.sweep();
+  }, 60_000);
   const ticker = setInterval(() => hub.tick(), 5_000);
   ticker.unref();
   heartbeat.unref();
@@ -186,8 +227,9 @@ export function createAppServer(config, hubOptions = {}) {
     for (const ws of wss.clients) ws.terminate();
     wss.close();
     hub.flush();
+    cards.flush();
     await new Promise((resolve) => server.close(resolve));
   }
 
-  return { server, hub, wss, close };
+  return { server, hub, cards, wss, close };
 }
