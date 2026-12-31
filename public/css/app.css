@@ -1500,6 +1500,197 @@ details.card > summary {
 .stuck { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .stuck .small { flex-basis: 100%; margin: 0; }
 
+/* ------------------------------------------- telefono: schede e rivelazione */
+.gametabs {
+  display: none;
+}
+@media (max-width: 999px) {
+  .screen-game {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .game-cols[data-tab='act'] .col-board,
+  .game-cols[data-tab='act'] .col-people,
+  .game-cols[data-tab='board'] .col-act,
+  .game-cols[data-tab='board'] .col-people,
+  .game-cols[data-tab='people'] .col-act,
+  .game-cols[data-tab='people'] .col-board {
+    display: none;
+  }
+  .game-cols[data-tab='board'] .board .slots {
+    gap: 8px;
+  }
+  .gametabs {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    background: var(--surface);
+    border-top: 2px solid var(--ink);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .gametab {
+    flex: 1;
+    position: relative;
+    min-height: 56px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-label);
+    font-size: 12px;
+    letter-spacing: var(--label-spacing);
+    text-transform: uppercase;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .gametab.is-on {
+    background: var(--btn-bg);
+    color: var(--btn-ink);
+  }
+  .gametab-dot {
+    position: absolute;
+    top: 10px;
+    right: calc(50% - 46px);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--fas);
+    border: 2px solid var(--surface);
+  }
+}
+
+.overlay-reveal {
+  align-items: center;
+  cursor: pointer;
+}
+.sheet-reveal {
+  border-radius: var(--radius);
+  max-width: 560px;
+  width: calc(100% - 24px);
+  align-items: stretch;
+}
+.rv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 10px;
+}
+.rv {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  perspective: 600px;
+}
+.rv-card {
+  position: relative;
+  width: 100%;
+  max-width: 84px;
+  aspect-ratio: 3 / 4;
+  transform-style: preserve-3d;
+  animation: rv-flip 0.6s var(--d, 0s) both;
+}
+.rv-card > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+  border: 3px double var(--ink);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+.rv-back {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.rv-front {
+  transform: rotateY(180deg);
+}
+.rv-ja {
+  background: var(--ballot-ja-bg);
+  color: var(--ballot-ja-ink);
+}
+.rv-nein {
+  background: var(--ballot-nein-bg);
+  color: var(--ballot-nein-ink);
+}
+.rv-name {
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rv-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  animation: rv-pop 0.4s var(--d, 0s) both;
+}
+.rv-verdict b {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: var(--display-weight);
+  text-transform: uppercase;
+  line-height: 1;
+}
+.rv-verdict-yes {
+  background: var(--lib);
+  color: var(--on-lib);
+}
+.rv-verdict-no {
+  background: var(--fas);
+  color: var(--on-fas);
+}
+@keyframes rv-flip {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+@keyframes rv-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-card {
+    animation: none;
+    transform: rotateY(180deg);
+  }
+  .rv-verdict {
+    animation: none;
+  }
+}
+
+/* Barra in alto stretta: niente nome e etichetta, così non esce dallo schermo del telefono. */
+@media (max-width: 520px) {
+  .topbar .brand,
+  .topbar-left .label {
+    display: none;
+  }
+  .topbar-left,
+  .topbar-right {
+    min-width: 0;
+    gap: 6px;
+  }
+  .topbar .chip {
+    white-space: nowrap;
+  }
+}
+.overlay-reveal.is-done .rv-card {
+  animation: none;
+  transform: rotateY(180deg);
+}
+.overlay-reveal.is-done .rv-verdict {
+  animation: none;
+}
+
 /* Classifica tra amici */
 .stats-scroll { overflow-x: auto; }
 .stats-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
@@ -1507,3 +1698,92 @@ details.card > summary {
 .stats-table thead th { font-size: 0.75rem; opacity: 0.7; font-weight: 600; }
 .stats-table tbody th { text-align: left; font-weight: 600; }
 .stats-table tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+
+/* Plancia da tavolo nella scheda Plancia: sotto i 640 px di larghezza le caselle vanno su 3 colonne e restano leggibili. */
+.phone-plance {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.phone-plance .plance {
+  gap: 14px;
+}
+.phone-piles {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+}
+/* Contro le regole a schermo largo del tavolo (tracciato a fianco, larghezza carte dalla finestra): qui la plancia segue la colonna. */
+.phone-plance .plancia-lib {
+  display: block;
+}
+.phone-plance .plancia-lib .tracker {
+  margin: 12px 0 2px;
+  padding: 8px 14px;
+  justify-content: flex-start;
+  align-content: normal;
+  row-gap: 8px;
+}
+.phone-plance .plancia-lib .tracker > .label,
+.phone-plance .plancia-lib .tracker-note {
+  flex-basis: auto;
+  text-align: left;
+}
+.phone-plance .plancia-fas .spaces {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 6px;
+  justify-content: stretch;
+}
+.phone-plance .plancia-lib .spaces {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 6px;
+  justify-content: stretch;
+}
+.phone-plance .space span {
+  font-size: 10px;
+}
+.phone-plance .power-ico svg {
+  width: 44px;
+  height: 44px;
+}
+@container (max-width: 640px) {
+  .phone-plance .plancia {
+    padding: 10px 8px 12px;
+  }
+  .phone-plance .plancia .spaces,
+  .phone-plance .plancia-lib .spaces {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+  }
+  .phone-plance .space {
+    padding: 6px 4px;
+    gap: 4px;
+  }
+  .phone-plance .space span {
+    display: block;
+    font-size: 9px;
+    line-height: 1.2;
+  }
+  .phone-plance .space b {
+    font-size: 13px;
+  }
+  .phone-plance .power-ico svg {
+    width: 38px;
+    height: 38px;
+  }
+  .phone-plance .zone {
+    grid-column: 1 / -1;
+    display: flex;
+  }
+  .phone-plance .tracker {
+    flex-wrap: wrap;
+    margin: 12px 0 2px;
+  }
+  .phone-plance .tracker-note {
+    flex-basis: 100%;
+  }
+}
