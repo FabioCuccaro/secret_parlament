@@ -1,4 +1,9 @@
-# Secret Parliament
+# Secret Parliament (su Haraki)
+
+La pagina iniziale è **Haraki**, una piccola piattaforma di giochi tra amici: **Secret Parliament** (descritto qui sotto) e due giochi cooperativi di carte, ancora in prova:
+
+- **Lanterne** (2–5 giocatori): vedi le carte degli altri ma non le tue; con pochi indizi si accendono insieme le lanterne. Ogni colore ha anche una forma, così si gioca anche senza distinguere i colori.
+- **Sincro** (2–4 giocatori): in silenzio, tutti insieme si giocano le carte numerate in ordine crescente.
 
 Un gioco di deduzione sociale per 5–10 amici, ispirato a **Secret Hitler**: i Liberali cercano di approvare le loro leggi, i Fascisti (e Hitler) di infiltrarsi al governo. Si gioca dal telefono, in italiano; la discussione avviene a voce o su Discord.
 
